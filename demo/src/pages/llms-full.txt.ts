@@ -122,7 +122,7 @@ const html = entry.rendered?.html
 <Fragment set:html={html} />
 \`\`\`
 
-\`createAstroImageTransformer\` options (all optional except \`getImage\` and \`inferRemoteSize\`): \`format\` (default \`"webp"\`), \`quality\`, \`thumbnailWidth\` (default \`280\`), \`thumbnailWidths\` (default \`[160, 280, 448, 560]\`; pass \`[]\` to disable \`srcset\`), \`thumbnailSizes\` (default \`"(min-width: 768px) 256px, 40vw"\`), \`faviconWidth\` (default \`32\`). One instance can be shared across both \`rewriteLinkCardImages\` and \`rewriteLinkMentionImages\`. For MDX entries rendered via \`<Content />\`, use \`transformImage\` or \`imageCache\` instead.
+\`createAstroImageTransformer\` options (all optional except \`getImage\` and \`inferRemoteSize\`): \`format\` (default \`"webp"\`), \`quality\` (default \`90\`), \`thumbnailWidth\` (default \`320\`), \`thumbnailWidths\` (default \`[320, 640, 960]\`; pass \`[]\` to disable \`srcset\`), \`thumbnailSizes\` (default \`"(min-width: 768px) 320px, 50vw"\`), \`faviconWidth\` (default \`32\`). One instance can be shared across both \`rewriteLinkCardImages\` and \`rewriteLinkMentionImages\`. For MDX entries rendered via \`<Content />\`, use \`transformImage\` or \`imageCache\` instead.
 
 #### Pattern B: Build-Time Image CDN (\`transformImage\`)
 \`\`\`ts

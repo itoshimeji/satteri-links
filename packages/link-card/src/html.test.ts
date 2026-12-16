@@ -105,19 +105,21 @@ describe("rewriteLinkCardImages", () => {
     expect(getImage).toHaveBeenCalledTimes(2);
     expect(getImage).toHaveBeenCalledWith({
       src: "https://example.com/og.png",
-      width: 280,
-      height: 140,
-      widths: [160, 280],
+      width: 320,
+      height: 160,
+      widths: [320],
       format: "webp",
+      quality: 90,
     });
     expect(getImage).toHaveBeenCalledWith({
       src: "https://example.com/apple-touch-icon.png",
       width: 32,
       height: 32,
       format: "webp",
+      quality: 90,
     });
-    expect(output).toContain('src="/_astro/opt-280x140.webp"');
-    expect(output).toContain('srcset="/_astro/opt-160w.webp 160w, /_astro/opt-280w.webp 280w"');
+    expect(output).toContain('src="/_astro/opt-320x160.webp"');
+    expect(output).toContain('srcset="/_astro/opt-320w.webp 320w"');
     expect(output).toContain('src="/_astro/opt-32x32.webp"');
     expect(output).toContain('src="https://example.com/favicon.svg"');
     expect(output).toContain('src="https://example.com/favicon.ico"');
@@ -174,9 +176,10 @@ describe("rewriteLinkCardImages", () => {
     expect(second).not.toContain("sizes=");
     expect(getImage).toHaveBeenCalledWith({
       src: "https://example.com/flaky.png",
-      width: 280,
-      height: 140,
+      width: 320,
+      height: 160,
       format: "webp",
+      quality: 90,
     });
   });
 });

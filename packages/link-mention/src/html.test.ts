@@ -46,6 +46,7 @@ describe("rewriteLinkMentionImages", () => {
       width: 32,
       height: 32,
       format: "webp",
+      quality: 90,
     });
     expect(output).toContain('src="/_astro/favicon-32.webp"');
     expect(output).toContain('src="https://example.com/favicon.svg"');

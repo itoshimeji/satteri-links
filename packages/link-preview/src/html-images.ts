@@ -39,16 +39,16 @@ export type CreateAstroImageTransformerOptions = {
   inferRemoteSize: (url: string) => Promise<AstroRemoteSizeResult>;
   /** Output format passed to `getImage`. Defaults to `"webp"`. */
   format?: string;
-  /** Optional quality preset or number passed to `getImage`. */
+  /** Optional quality preset or number passed to `getImage`. Defaults to `90`. */
   quality?: number | string;
-  /** Fallback width for card thumbnails in CSS pixels. Defaults to `280`. */
+  /** Fallback width for card thumbnails in CSS pixels. Defaults to `320`. */
   thumbnailWidth?: number;
   /**
    * Responsive `srcset` candidate widths for card thumbnails.
-   * Defaults to `[160, 280, 448, 560]`. Pass `[]` to disable `srcset`.
+   * Defaults to `[320, 640, 960]`. Pass `[]` to disable `srcset`.
    */
   thumbnailWidths?: number[];
-  /** `sizes` attribute paired with thumbnail `srcset`. Defaults to `"(min-width: 768px) 256px, 40vw"`. */
+  /** `sizes` attribute paired with thumbnail `srcset`. Defaults to `"(min-width: 768px) 320px, 50vw"`. */
   thumbnailSizes?: string;
   /** Target width for raster favicons in CSS/device pixels. Defaults to `32`. */
   faviconWidth?: number;
@@ -56,9 +56,10 @@ export type CreateAstroImageTransformerOptions = {
 
 const OPTIMIZABLE_RASTER_FORMATS = new Set(["avif", "gif", "jpeg", "jpg", "png", "tiff", "webp"]);
 const SKIPPED_PATH_EXTENSIONS = [".ico", ".svg"];
-const DEFAULT_THUMBNAIL_WIDTH = 280;
-const DEFAULT_THUMBNAIL_WIDTHS = [160, 280, 448, 560];
-const DEFAULT_THUMBNAIL_SIZES = "(min-width: 768px) 256px, 40vw";
+const DEFAULT_QUALITY = 90;
+const DEFAULT_THUMBNAIL_WIDTH = 320;
+const DEFAULT_THUMBNAIL_WIDTHS = [320, 640, 960];
+const DEFAULT_THUMBNAIL_SIZES = "(min-width: 768px) 320px, 50vw";
 const DEFAULT_FAVICON_WIDTH = 32;
 const STALE_IMAGE_ATTRIBUTES = new Set(["srcset", "sizes", "width", "height"]);
 
@@ -122,7 +123,7 @@ export function createAstroImageTransformer(
   options: CreateAstroImageTransformerOptions,
 ): HtmlImageTransformer<ImageKind> {
   const format = options.format ?? "webp";
-  const quality = options.quality;
+  const quality = options.quality ?? DEFAULT_QUALITY;
   const thumbnailWidth =
     normalizePositiveInteger(options.thumbnailWidth) ?? DEFAULT_THUMBNAIL_WIDTH;
   const hasExplicitEmptyWidths =
