@@ -1,5 +1,13 @@
 # satteri-link-card
 
+## 0.6.1
+
+### Patch Changes
+
+- 8c2779b: Restore lowercase `repository.url` casing (`itoshimeji/satteri-links`) so npm Sigstore provenance verification succeeds.
+- Updated dependencies [8c2779b]
+  - @itoshinji/link-preview@0.3.1
+
 ## 0.6.0
 
 ### Minor Changes

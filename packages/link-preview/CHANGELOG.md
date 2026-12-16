@@ -1,5 +1,11 @@
 # @itoshinji/link-preview
 
+## 0.3.1
+
+### Patch Changes
+
+- 8c2779b: Restore lowercase `repository.url` casing (`itoshimeji/satteri-links`) so npm Sigstore provenance verification succeeds.
+
 ## 0.3.0
 
 ### Minor Changes
