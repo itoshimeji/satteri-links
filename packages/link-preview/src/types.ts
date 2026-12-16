@@ -35,13 +35,25 @@ export type ImageInput = {
   contentType: string;
 };
 
-export type CachedImage = {
-  src: string;
+export type ImageKind = "thumbnail" | "favicon";
+
+export type ImageResolutionContext = {
+  kind?: ImageKind;
 };
 
+export type ResolvedImage = {
+  src: string;
+  srcset?: string;
+  sizes?: string;
+  width?: number;
+  height?: number;
+};
+
+export type CachedImage = ResolvedImage;
+
 export interface ImageCacheStore {
-  get(sourceUrl: URL): Promise<CachedImage | undefined>;
-  put(sourceUrl: URL, image: ImageInput): Promise<CachedImage>;
+  get(sourceUrl: URL, context?: ImageResolutionContext): Promise<CachedImage | undefined>;
+  put(sourceUrl: URL, image: ImageInput, context?: ImageResolutionContext): Promise<CachedImage>;
 }
 
 export type CreateImageResolverOptions = FetchConcurrencyOptions & {

@@ -207,6 +207,48 @@ describe("renderLinkCard", () => {
 
     expect(JSON.stringify(withFavicon)).toContain("satteri-link-card__favicon");
     expect(JSON.stringify(withFavicon)).toContain("https://example.com/favicon.ico");
+    expect(JSON.stringify(withFavicon)).toContain('"loading":"lazy"');
     expect(JSON.stringify(withoutFavicon)).not.toContain("satteri-link-card__favicon");
+  });
+
+  test("renders responsive image attributes when resolved assets supply them", () => {
+    const card = renderLinkCard(
+      {
+        url: "https://example.com/article",
+        title: "Example",
+        image: "https://example.com/card.png",
+        favicon: "https://example.com/favicon.png",
+      },
+      {
+        shortenUrl: true,
+        thumbnail: { position: "right" },
+        favicon: true,
+        openInNewTab: true,
+      },
+      {
+        image: {
+          src: "/optimized/card-280.webp",
+          srcset: "/optimized/card-280.webp 280w, /optimized/card-560.webp 560w",
+          sizes: "(min-width: 768px) 256px, 40vw",
+          width: 280,
+          height: 140,
+        },
+        favicon: {
+          src: "/optimized/favicon-32.webp",
+          width: 32,
+          height: 32,
+        },
+      },
+    );
+
+    const serialized = JSON.stringify(card);
+    expect(serialized).toContain('"src":"/optimized/card-280.webp"');
+    expect(serialized).toContain(
+      '"srcSet":"/optimized/card-280.webp 280w, /optimized/card-560.webp 560w"',
+    );
+    expect(serialized).toContain('"sizes":"(min-width: 768px) 256px, 40vw"');
+    expect(serialized).toContain('"width":280');
+    expect(serialized).toContain('"height":140');
+    expect(serialized).toContain('"src":"/optimized/favicon-32.webp"');
   });
 });
