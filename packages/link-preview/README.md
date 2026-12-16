@@ -11,11 +11,15 @@ The package does not depend on Sätteri or a Markdown AST. Use it directly when
 building another integration. `satteri-link-card` and `satteri-link-mention`
 use it internally.
 
+[View documentation and examples](https://satteri-links.hamazaki.me/link-preview/).
+
 ## ✨ Features
 
 - Resolves titles, site names, descriptions, Open Graph images, and favicons
+- Decodes non-UTF-8 HTML encodings declared in `Content-Type` headers (such as `Shift_JIS` and `EUC-JP`)
 - Applies request concurrency limits, timeouts, and bounded HTML metadata scans
-- Supports filesystem metadata and image caches
+- Supports filesystem metadata cache with automatic `staleOnError` fallback
+- Supports filesystem and custom image caches with responsive `ResolvedImage` attributes (`src`, `srcset`, `sizes`, `width`, `height`) and `kind` context
 - Accepts custom `fetch` implementations and image-cache stores
 - Returns predictable fallbacks when metadata or image requests fail
 
@@ -95,7 +99,8 @@ const { resolveMetadata, resolveImage } = createLinkPreviewResolvers({
 
 The combined factory accepts the metadata resolver options and an optional
 `image` configuration (`store`, `maxBytes`, `timeoutMs`). Its top-level `fetch`
-is used for both resolvers. Without `image`, `resolveImage` is `undefined`.
+is used for both resolvers. Without `image`, `resolveImage` and
+`resolveImageAsset` are `undefined`.
 The card and mention plugins use this factory internally; callers only need
 to set the limits on their plugin options.
 
@@ -119,9 +124,10 @@ requests, not request frequency or requests per second.
 
 - `createMetadataResolver(options?)`
 - `createImageResolver(options)`
+- `createImageAssetResolver(options)`
 - `createLinkPreviewResolvers(options?)`
 - `createFileSystemImageCacheStore(options)`
-- Resolver, metadata, image, and cache-store types used by those factories
+- Resolver, metadata, responsive image (`ResolvedImage`, `ImageKind`), and cache-store types used by those factories
 
 Network limits belong to the resolver factories. Filesystem locations,
 rendering, and feature policy belong to the calling application or plugin.

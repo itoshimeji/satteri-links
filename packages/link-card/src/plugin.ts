@@ -1,10 +1,12 @@
-import { createLinkPreviewResolvers } from "@itoshinji/link-preview";
+import { createLinkPreviewResolvers, normalizeResolvedImage } from "@itoshinji/link-preview";
 import { defineHastPlugin } from "satteri";
 import { findBareUrl } from "./candidate.js";
 import { createFileSystemImageCacheStore } from "./image-store.js";
-import { renderLinkCard } from "./render.js";
+import { renderLinkCard, type LinkCardResolvedAssets } from "./render.js";
 import type {
+  ImageKind,
   LinkMetadata,
+  ResolvedImage,
   ResolvedSatteriLinkCardOptions,
   SatteriLinkCardOptions,
 } from "./types.js";
@@ -31,6 +33,7 @@ function resolveOptions(options: SatteriLinkCardOptions): ResolvedSatteriLinkCar
     favicon: options.favicon !== false,
     ignoreExtensions: options.ignoreExtensions ?? [],
     transformMetadata: options.transformMetadata,
+    transformImage: options.transformImage,
     imageCache:
       imageCacheOptions === false
         ? false
@@ -44,7 +47,7 @@ function resolveOptions(options: SatteriLinkCardOptions): ResolvedSatteriLinkCar
 
 export function satteriLinkCard(options: SatteriLinkCardOptions = {}) {
   const resolvedOptions = resolveOptions(options);
-  const { resolveMetadata, resolveImage } = createLinkPreviewResolvers({
+  const { resolveMetadata, resolveImageAsset } = createLinkPreviewResolvers({
     cache: resolvedOptions.metadataCache,
     fetch: options.fetch,
     maxConcurrentRequests: options.maxConcurrentRequests,
@@ -58,21 +61,47 @@ export function satteriLinkCard(options: SatteriLinkCardOptions = {}) {
           },
   });
 
-  async function resolveAsset(source: string | undefined): Promise<string | undefined> {
-    if (!source || !resolveImage) {
-      return source;
+  async function resolveAsset(
+    source: string | undefined,
+    kind: ImageKind,
+    metadata: Readonly<LinkMetadata>,
+    url: URL,
+  ): Promise<ResolvedImage | undefined> {
+    if (!source) {
+      return undefined;
     }
-    return resolveImage(source);
+    const baseAsset = resolveImageAsset
+      ? ((await resolveImageAsset(source, { kind })) ?? { src: source })
+      : { src: source };
+
+    if (!resolvedOptions.transformImage) {
+      return baseAsset;
+    }
+
+    try {
+      const transformed = await resolvedOptions.transformImage({
+        src: baseAsset.src,
+        kind,
+        metadata,
+        url,
+      });
+      return normalizeResolvedImage(transformed) ?? baseAsset;
+    } catch {
+      return baseAsset;
+    }
   }
 
-  async function resolveAssets(metadata: LinkMetadata): Promise<LinkMetadata> {
+  async function resolveAssets(metadata: LinkMetadata, url: URL): Promise<LinkCardResolvedAssets> {
     const [image, favicon] = await Promise.all([
-      resolvedOptions.thumbnail === false ? undefined : resolveAsset(metadata.image),
-      resolvedOptions.favicon ? resolveAsset(metadata.favicon) : undefined,
+      resolvedOptions.thumbnail === false
+        ? undefined
+        : resolveAsset(metadata.image, "thumbnail", metadata, url),
+      resolvedOptions.favicon
+        ? resolveAsset(metadata.favicon, "favicon", metadata, url)
+        : undefined,
     ]);
 
     return {
-      ...metadata,
       image: metadata.image ? image : undefined,
       favicon: metadata.favicon ? favicon : undefined,
     };
@@ -105,13 +134,17 @@ export function satteriLinkCard(options: SatteriLinkCardOptions = {}) {
           }
         }
 
-        const metadataWithAssets = await resolveAssets(renderMetadata);
-        return renderLinkCard(metadataWithAssets, {
-          shortenUrl: resolvedOptions.shortenUrl,
-          thumbnail: resolvedOptions.thumbnail,
-          favicon: resolvedOptions.favicon,
-          openInNewTab: resolvedOptions.openInNewTab,
-        });
+        const assets = await resolveAssets(renderMetadata, url);
+        return renderLinkCard(
+          renderMetadata,
+          {
+            shortenUrl: resolvedOptions.shortenUrl,
+            thumbnail: resolvedOptions.thumbnail,
+            favicon: resolvedOptions.favicon,
+            openInNewTab: resolvedOptions.openInNewTab,
+          },
+          assets,
+        );
       },
     },
   });

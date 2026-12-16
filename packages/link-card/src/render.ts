@@ -1,5 +1,6 @@
+import { normalizePositiveInteger } from "@itoshinji/link-preview";
 import type { HastNode } from "satteri";
-import type { LinkMetadata, ThumbnailOptions } from "./types.js";
+import type { LinkMetadata, ResolvedImage, ThumbnailOptions } from "./types.js";
 
 type HastElement = Extract<HastNode, { type: "element" }>;
 type HastText = Extract<HastNode, { type: "text" }>;
@@ -23,32 +24,48 @@ type renderLinkCardOptions = {
   openInNewTab: boolean;
 };
 
+export type LinkCardResolvedAssets = {
+  image?: ResolvedImage;
+  favicon?: ResolvedImage;
+};
+
+function imageProperties(className: string, asset: ResolvedImage): HastElement["properties"] {
+  const srcset = asset.srcset?.trim() || undefined;
+  const sizes = srcset ? asset.sizes?.trim() || undefined : undefined;
+  const width = normalizePositiveInteger(asset.width);
+  const height = normalizePositiveInteger(asset.height);
+  return {
+    alt: "",
+    className: [className],
+    decoding: "async",
+    loading: "lazy",
+    src: asset.src,
+    ...(srcset ? { srcSet: srcset } : {}),
+    ...(sizes ? { sizes } : {}),
+    ...(width !== undefined ? { width } : {}),
+    ...(height !== undefined ? { height } : {}),
+  };
+}
+
 export function renderLinkCard(
   metadata: LinkMetadata,
   options: renderLinkCardOptions,
+  assets?: LinkCardResolvedAssets,
 ): HastElement {
   const url = new URL(metadata.url);
   const thumbnailPosition =
     options.thumbnail === false ? undefined : (options.thumbnail.position ?? "right");
+  const faviconAsset =
+    assets?.favicon ?? (metadata.favicon ? { src: metadata.favicon } : undefined);
+  const imageAsset = assets?.image ?? (metadata.image ? { src: metadata.image } : undefined);
   // Build HAST nodes instead of interpolating raw HTML. Sätteri's serializer
   // then escapes metadata text and attributes as part of normal HTML output.
   const host = element("span", { className: ["satteri-link-card__host"] }, [
     text(options.shortenUrl ? url.hostname : url.href),
   ]);
   const meta = element("span", { className: ["satteri-link-card__meta"] }, [
-    ...(options.favicon && metadata.favicon
-      ? [
-          element(
-            "img",
-            {
-              alt: "",
-              className: ["satteri-link-card__favicon"],
-              decoding: "async",
-              src: metadata.favicon,
-            },
-            [],
-          ),
-        ]
+    ...(options.favicon && faviconAsset
+      ? [element("img", imageProperties("satteri-link-card__favicon", faviconAsset), [])]
       : []),
     host,
   ]);
@@ -76,27 +93,17 @@ export function renderLinkCard(
     );
   }
 
-  function createMedia(src: string): HastElement {
+  function createMedia(asset: ResolvedImage): HastElement {
     return element("span", { className: ["satteri-link-card__media"] }, [
-      element(
-        "img",
-        {
-          alt: "",
-          className: ["satteri-link-card__image"],
-          decoding: "async",
-          loading: "lazy",
-          src,
-        },
-        [],
-      ),
+      element("img", imageProperties("satteri-link-card__image", asset), []),
     ]);
   }
 
-  return metadata.image !== undefined && thumbnailPosition !== undefined
+  return imageAsset !== undefined && thumbnailPosition !== undefined
     ? createLinkCard(
         thumbnailPosition === "right"
-          ? [body, createMedia(metadata.image)]
-          : [createMedia(metadata.image), body],
+          ? [body, createMedia(imageAsset)]
+          : [createMedia(imageAsset), body],
       )
     : createLinkCard([body]);
 }

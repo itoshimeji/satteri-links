@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { markdownToHtml } from "satteri";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { createFileSystemImageCacheStore, satteriLinkMention } from "./index.ts";
+import {
+  createFileSystemImageCacheStore,
+  satteriLinkMention,
+  type SatteriLinkMentionOptions,
+} from "./index.ts";
 
 const temporaryDirectories: string[] = [];
 
@@ -28,7 +32,11 @@ function inputUrl(input: Parameters<typeof globalThis.fetch>[0]): string {
   return typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 }
 
-async function render(markdown: string, fetch: typeof globalThis.fetch, options = {}) {
+async function render(
+  markdown: string,
+  fetch: typeof globalThis.fetch,
+  options: SatteriLinkMentionOptions = {},
+) {
   vi.stubGlobal("fetch", fetch);
   const result = await markdownToHtml(markdown, {
     hastPlugins: [satteriLinkMention({ metadataCache: false, ...options })],
@@ -85,6 +93,7 @@ describe("satteriLinkMention", () => {
     });
 
     expect(result.html).toContain("Custom title");
+    expect(result.html).toContain('loading="lazy"');
     expect(result.html).toContain('src="https://example.com/favicon.ico"');
     expect(fetch.mock.calls.map(([input]) => inputUrl(input))).toEqual([
       "https://example.com/article",
@@ -259,5 +268,28 @@ describe("satteriLinkMention", () => {
     await expect(render("[](https://example.com/failure)", fetch)).resolves.toBe(
       '<p><a href="https://example.com/failure"></a></p>\n',
     );
+  });
+
+  test("transforms favicon attributes when transformImage is configured", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(
+        htmlResponse(
+          '<title>Title</title><link rel="icon" href="https://cdn.example.com/icon.png">',
+        ),
+      );
+    const html = await render("[](https://example.com/article)", fetch, {
+      transformImage: ({ src }) => ({
+        src: `/cdn-cgi/image/width=32,format=auto/${src}`,
+        width: 32,
+        height: 32,
+      }),
+    });
+
+    expect(html).toContain(
+      'src="/cdn-cgi/image/width=32,format=auto/https://cdn.example.com/icon.png"',
+    );
+    expect(html).toContain('width="32"');
+    expect(html).toContain('height="32"');
   });
 });

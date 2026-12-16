@@ -1,12 +1,15 @@
 import { MetadataCache } from "./cache.js";
 import { FetchQueue } from "./concurrency.js";
+import { normalizeResolvedImage } from "./html-images.js";
 import { fetchImage } from "./image-fetch.js";
 import { fetchMetadata } from "./metadata.js";
 import type {
   CreateImageResolverOptions,
   CreateLinkPreviewResolversOptions,
   CreateMetadataResolverOptions,
+  ImageResolutionContext,
   LinkMetadata,
+  ResolvedImage,
 } from "./types.js";
 
 const DEFAULT_MAX_HTML_BYTES = 1024 * 1024;
@@ -67,17 +70,30 @@ function metadataResolver(
 
 export type ImageResolver = (source: string) => Promise<string | undefined>;
 
-export function createImageResolver(options: CreateImageResolverOptions): ImageResolver {
-  return imageResolver(options, new FetchQueue(options));
+export type ImageAssetResolver = (
+  source: string,
+  context?: ImageResolutionContext,
+) => Promise<ResolvedImage | undefined>;
+
+export function createImageAssetResolver(options: CreateImageResolverOptions): ImageAssetResolver {
+  return imageAssetResolver(options, new FetchQueue(options));
 }
 
-function imageResolver(options: CreateImageResolverOptions, queue: FetchQueue): ImageResolver {
+export function createImageResolver(options: CreateImageResolverOptions): ImageResolver {
+  const resolveAsset = createImageAssetResolver(options);
+  return async (source) => (await resolveAsset(source))?.src;
+}
+
+function imageAssetResolver(
+  options: CreateImageResolverOptions,
+  queue: FetchQueue,
+): ImageAssetResolver {
   const fetch = options.fetch ?? globalThis.fetch;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_IMAGE_BYTES;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const inflight = new Map<string, Promise<string | undefined>>();
+  const inflight = new Map<string, Promise<ResolvedImage | undefined>>();
 
-  return async (source) => {
+  return async (source, context) => {
     let sourceUrl: URL;
     try {
       sourceUrl = new URL(source);
@@ -88,7 +104,7 @@ function imageResolver(options: CreateImageResolverOptions, queue: FetchQueue): 
       return undefined;
     }
 
-    const key = sourceUrl.href;
+    const key = `${context?.kind ?? ""}:${sourceUrl.href}`;
     const pending = inflight.get(key);
     if (pending) {
       return pending;
@@ -96,17 +112,21 @@ function imageResolver(options: CreateImageResolverOptions, queue: FetchQueue): 
 
     const request = (async () => {
       try {
-        const cached = await options.store.get(sourceUrl);
+        const cached = normalizeResolvedImage(await options.store.get(sourceUrl, context));
         if (cached) {
-          return cached.src;
+          return cached;
         }
 
         const image = await queue.run(sourceUrl, () =>
           fetchImage(sourceUrl, { fetch, maxBytes, timeoutMs }),
         );
-        return (await options.store.put(sourceUrl, image)).src;
+        return (
+          normalizeResolvedImage(await options.store.put(sourceUrl, image, context)) ?? {
+            src: sourceUrl.href,
+          }
+        );
       } catch {
-        return sourceUrl.href;
+        return { src: sourceUrl.href };
       }
     })();
 
@@ -123,12 +143,17 @@ function imageResolver(options: CreateImageResolverOptions, queue: FetchQueue): 
 export function createLinkPreviewResolvers(options: CreateLinkPreviewResolversOptions = {}): {
   resolveMetadata: MetadataResolver;
   resolveImage: ImageResolver | undefined;
+  resolveImageAsset: ImageAssetResolver | undefined;
 } {
   const queue = new FetchQueue(options);
+  const resolveImageAsset = options.image
+    ? imageAssetResolver({ ...options.image, fetch: options.fetch }, queue)
+    : undefined;
   return {
     resolveMetadata: metadataResolver(options, queue),
-    resolveImage: options.image
-      ? imageResolver({ ...options.image, fetch: options.fetch }, queue)
+    resolveImage: resolveImageAsset
+      ? async (source) => (await resolveImageAsset(source))?.src
       : undefined,
+    resolveImageAsset,
   };
 }

@@ -36,6 +36,7 @@ describe("renderLinkMention", () => {
       ["satteri-link-mention__site-name"],
       ["satteri-link-mention__title"],
     ]);
+    expect(JSON.stringify(mention)).toContain('"loading":"lazy"');
   });
 
   test("omits disabled and unavailable parts", () => {

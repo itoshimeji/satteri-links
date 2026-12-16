@@ -1,10 +1,11 @@
-import { createLinkPreviewResolvers } from "@itoshinji/link-preview";
+import { createLinkPreviewResolvers, normalizeResolvedImage } from "@itoshinji/link-preview";
 import { defineHastPlugin } from "satteri";
 import { findEmptyUrl } from "./candidate.js";
 import { createFileSystemImageCacheStore } from "./image-store.js";
 import { renderLinkMention } from "./render.js";
 import type {
   LinkMetadata,
+  ResolvedImage,
   ResolvedSatteriLinkMentionOptions,
   SatteriLinkMentionOptions,
 } from "./types.js";
@@ -32,6 +33,7 @@ function resolveOptions(options: SatteriLinkMentionOptions): ResolvedSatteriLink
             maxImageBytes: imageCacheOptions.maxImageBytes,
             store: imageCacheOptions.store ?? createFileSystemImageCacheStore(),
           },
+    transformImage: options.transformImage,
     mention: {
       favicon: options.mention?.favicon ?? true,
       siteName: options.mention?.siteName ?? true,
@@ -44,7 +46,7 @@ function resolveOptions(options: SatteriLinkMentionOptions): ResolvedSatteriLink
 
 export function satteriLinkMention(options: SatteriLinkMentionOptions = {}) {
   const resolvedOptions = resolveOptions(options);
-  const { resolveMetadata, resolveImage } = createLinkPreviewResolvers({
+  const { resolveMetadata, resolveImageAsset } = createLinkPreviewResolvers({
     cache: resolvedOptions.metadataCache,
     fetch: options.fetch,
     maxConcurrentRequests: options.maxConcurrentRequests,
@@ -58,17 +60,35 @@ export function satteriLinkMention(options: SatteriLinkMentionOptions = {}) {
           },
   });
 
-  async function resolveFavicon(metadata: LinkMetadata): Promise<LinkMetadata> {
+  async function resolveFavicon(
+    metadata: LinkMetadata,
+    url: URL,
+  ): Promise<ResolvedImage | undefined> {
     if (!resolvedOptions.mention.favicon || !metadata.favicon) {
-      return { ...metadata, favicon: undefined };
+      return undefined;
     }
 
-    const favicon = resolveImage ? await resolveImage(metadata.favicon) : metadata.favicon;
+    const baseAsset = resolveImageAsset
+      ? ((await resolveImageAsset(metadata.favicon, { kind: "favicon" })) ?? {
+          src: metadata.favicon,
+        })
+      : { src: metadata.favicon };
 
-    return {
-      ...metadata,
-      favicon,
-    };
+    if (!resolvedOptions.transformImage) {
+      return baseAsset;
+    }
+
+    try {
+      const transformed = await resolvedOptions.transformImage({
+        src: baseAsset.src,
+        kind: "favicon",
+        metadata,
+        url,
+      });
+      return normalizeResolvedImage(transformed) ?? baseAsset;
+    } catch {
+      return baseAsset;
+    }
   }
 
   return defineHastPlugin({
@@ -86,11 +106,15 @@ export function satteriLinkMention(options: SatteriLinkMentionOptions = {}) {
           return;
         }
 
-        const metadataWithAssets = await resolveFavicon(metadata);
-        return renderLinkMention(metadataWithAssets, {
-          mention: resolvedOptions.mention,
-          openInNewTab: resolvedOptions.openInNewTab,
-        });
+        const faviconAsset = await resolveFavicon(metadata, url);
+        return renderLinkMention(
+          faviconAsset ? metadata : { ...metadata, favicon: undefined },
+          {
+            mention: resolvedOptions.mention,
+            openInNewTab: resolvedOptions.openInNewTab,
+          },
+          faviconAsset,
+        );
       },
     },
   });
