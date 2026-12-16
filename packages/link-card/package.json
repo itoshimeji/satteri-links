@@ -1,6 +1,6 @@
 {
   "name": "satteri-link-card",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Build-time link cards for Sätteri Markdown.",
   "keywords": [
     "astro",
