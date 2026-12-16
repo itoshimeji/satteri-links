@@ -12,7 +12,7 @@ export default defineConfig({
   integrations: [mdx(), sitemap()],
   markdown: {
     processor: satteri({
-      hastPlugins: [() => satteriHeadingIdsPlugin(), satteriHeadingLink()],
+      hastPlugins: [satteriHeadingIdsPlugin(), satteriHeadingLink()],
     }),
     shikiConfig: {
       theme: "github-dark",

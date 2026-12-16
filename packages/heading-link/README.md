@@ -64,15 +64,15 @@ import { satteriHeadingLink } from "satteri-heading-link";
 export default defineConfig({
   markdown: {
     processor: satteri({
-      hastPlugins: [() => satteriHeadingIdsPlugin(), satteriHeadingLink()],
+      hastPlugins: [satteriHeadingIdsPlugin(), satteriHeadingLink()],
     }),
   },
 });
 ```
 
-The factory form creates a fresh slugger for each document. Keeping the plugins
-in this order also keeps rendered IDs and Astro's `getHeadings()` metadata in
-sync.
+`satteriHeadingIdsPlugin()` returns a per-document factory so each page uses a
+fresh slugger. Keeping the plugins in this order also keeps rendered IDs and
+Astro's `getHeadings()` metadata in sync.
 
 ## 🎨 Styling
 
