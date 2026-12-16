@@ -1,6 +1,6 @@
 {
   "name": "@itoshinji/link-preview",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Build-time metadata and image resolution for link previews.",
   "keywords": [
     "favicon",
