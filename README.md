@@ -1,13 +1,13 @@
 # Satteri Links
 
-Link-related plugins for [Sätteri](https://github.com/bruits/satteri), developed
-and released from one monorepo.
+Build-time link plugins for [Sätteri](https://github.com/bruits/satteri) and **Astro 7’s default Markdown / MDX pipeline**, developed and released from one monorepo.
 
 > [!WARNING]
 > This project is experimental. APIs, generated HTML, CSS class names, and
 > behavior may change incompatibly between releases.
 
-[View live examples](https://satteri-links.hamazaki.me/).
+- **Live demo & documentation:** https://satteri-links.hamazaki.me/
+- **LLM documentation index:** https://satteri-links.hamazaki.me/llms.txt (full reference: `/llms-full.txt`)
 
 ## 📦 Packages
 
@@ -23,12 +23,15 @@ and released from one monorepo.
 Install a feature package if you use Sätteri. Use `@itoshinji/link-preview`
 directly when building another integration.
 
-## 👨‍🚀 Astro
+## 👨‍🚀 Astro 7
 
-The feature packages can be used in Astro through `@astrojs/markdown-satteri`.
-Each package README includes the complete Astro configuration and styling
-instructions. For heading links, register Astro's heading ID plugin before
-the heading-link plugin in `hastPlugins`.
+Sätteri is the default Markdown and MDX pipeline in Astro 7. The feature
+packages integrate with Astro through `@astrojs/markdown-satteri`:
+
+- **Link cards & mentions** resolve metadata at build time (zero client JS) and include `transformImage` plus `rewriteLinkCardImages` / `rewriteLinkMentionImages` helpers for `astro:assets` (`getImage()`) or CDN image optimization without bundling native image codecs.
+- **Heading links** pair with `satteriHeadingIdsPlugin()` from `@astrojs/markdown-satteri` (register the heading-ID plugin before `satteriHeadingLink()` in `hastPlugins`).
+
+Each package README and the [documentation site](https://satteri-links.hamazaki.me/) include complete Astro configuration and styling instructions.
 
 ## 📄 License
 

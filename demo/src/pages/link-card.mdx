@@ -25,8 +25,8 @@ export const multipleLinks = await renderCard(
 export const failedMetadata = isE2EBuild ? await renderCard(e2eFailureUrl) : undefined;
 
 <DemoLayout
-  title="satteri-link-card — Build-time link cards for Sätteri"
-  description="A Sätteri HAST plugin that turns standalone URLs into link preview cards. Works with Astro 7’s default Markdown pipeline."
+  title="satteri-link-card — Astro 7 & Sätteri Link Cards"
+  description="A Sätteri HAST plugin that turns standalone URLs into Open Graph link preview cards at build time. Works with Astro 7’s default Markdown pipeline."
 >
 
 # 🌌 satteri-link-card
@@ -36,6 +36,16 @@ metadata-rich card while Markdown is processed.
 
 > **Experimental:** The API, generated HTML, CSS class names, and behavior may
 > change incompatibly between releases.
+
+## 📦 Installation
+
+```sh
+# Astro 7
+pnpm add @astrojs/markdown-satteri satteri satteri-link-card
+
+# Standalone Sätteri
+pnpm add satteri satteri-link-card
+```
 
 ## 👨‍🚀 Astro setup
 
@@ -216,6 +226,8 @@ Metadata is cached under `.cache/satteri-link-card` by default. Images remain
 remote by default. Configure both caches in the plugin definition:
 
 ```ts
+import { createFileSystemImageCacheStore, satteriLinkCard } from "satteri-link-card";
+
 satteriLinkCard({
   metadataCache: {
     directory: ".cache/link-cards",
@@ -235,15 +247,103 @@ Set `metadataCache: false` to disable metadata caching. Set `imageCache: true`
 to use the default filesystem store, or provide a custom `ImageCacheStore` for
 another backend.
 
+## 🖼️ Image optimization (Astro & CDN)
+
+`satteri-link-card` does not bundle native image codecs, keeping your dependency
+tree free of image-parser vulnerabilities. Both thumbnails and favicons emit
+`loading="lazy"` and `decoding="async"` by default, and you can resize or
+reformat them in two ways:
+
+### Astro `astro:assets` (`createAstroImageTransformer` + `rewriteLinkCardImages`)
+
+Because Sätteri `hastPlugins` run during Astro's content-layer sync (before
+`getImage()` from `astro:assets` is available), enable `image.remotePatterns` in
+`astro.config.mjs` and post-process rendered HTML with
+`createAstroImageTransformer` and `rewriteLinkCardImages` (this demo site itself
+uses this pipeline for its card thumbnails):
+
+```js
+// astro.config.mjs (static builds; for SSR/hybrid, restrict `hostname`)
+export default defineConfig({
+  image: {
+    remotePatterns: [{ protocol: "https" }],
+  },
+  // ...
+});
+```
+
+```astro
+---
+import { getImage, inferRemoteSize } from "astro:assets";
+import { createAstroImageTransformer, rewriteLinkCardImages } from "satteri-link-card";
+
+const optimizeCardImage = createAstroImageTransformer({ getImage, inferRemoteSize });
+const html = entry.rendered?.html
+  ? await rewriteLinkCardImages(entry.rendered.html, optimizeCardImage)
+  : "";
+---
+
+<Fragment set:html={html} />
+```
+
+Raster thumbnails and favicons are resized to responsive WebP `srcset` / `sizes`
+variants without upscaling, repeated URLs share one probe/encode pass across the
+build, and `.svg` / `.ico` favicons safely keep their original markup. For MDX
+entries rendered via `<Content />`, use `transformImage` or `imageCache` instead.
+
+### Build-time CDN URLs (`transformImage`)
+
+When using an image CDN such as Cloudflare Image Transformations, rewrite URLs
+directly inside `satteriLinkCard()` without downloading image bytes at build
+time:
+
+```ts
+satteriLinkCard({
+  transformImage: ({ src, kind }) =>
+    kind === "thumbnail"
+      ? {
+          src: `/cdn-cgi/image/width=280,format=auto/${src}`,
+          srcset: `/cdn-cgi/image/width=280,format=auto/${src} 280w, /cdn-cgi/image/width=560,format=auto/${src} 560w`,
+          sizes: "(min-width: 768px) 256px, 40vw",
+          width: 280,
+          height: 140,
+        }
+      : {
+          src: `/cdn-cgi/image/width=32,format=auto/${src}`,
+          width: 32,
+          height: 32,
+        },
+});
+```
+
+## 📋 Options reference
+
+| Option                         | Default                 | Description                                                              |
+| ------------------------------ | ----------------------- | ------------------------------------------------------------------------ |
+| `thumbnail`                    | `{ position: "right" }` | Thumbnail placement (`"left"` or `"right"`), or `false` to hide.         |
+| `favicon`                      | enabled                 | Set `false` to disable favicon rendering.                                |
+| `shortenUrl`                   | `true`                  | Displays only the hostname instead of the full URL.                      |
+| `ignoreExtensions`             | `[]`                    | Dot-prefixed extensions (e.g. `[".pdf"]`) skipped before fetch.          |
+| `openInNewTab`                 | `true`                  | Adds `target="_blank"` and `rel="noopener noreferrer"`.                  |
+| `transformMetadata`            | `undefined`             | Customizes resolved metadata without changing the link destination.      |
+| `transformImage`               | `undefined`             | Maps thumbnail or favicon URLs to responsive `<img>` attributes.         |
+| `metadataCache`                | `{}`                    | `{ directory?, maxAge?, staleOnError? }` or `false` to disable.          |
+| `metadataCache.staleOnError`   | `true`                  | Serves expired cached metadata when a refresh request fails.             |
+| `imageCache`                   | `false`                 | `true` for `public/satteri-link-card/`, or `{ store?, maxImageBytes? }`. |
+| `maxConcurrentRequests`        | `64`                    | Maximum active HTTP requests per plugin instance.                        |
+| `maxConcurrentRequestsPerHost` | `4`                     | Maximum active HTTP requests per initial URL hostname.                   |
+| `fetch`                        | `globalThis.fetch`      | Custom Fetch API implementation for metadata and image downloads.        |
+
 ## ⚠️ Limitations
 
 Metadata and image requests run in the build environment. Requests to private
-or local network addresses are not currently blocked. Use the plugin with
-trusted Markdown.
+or local network addresses are not blocked by default; use the plugin with
+trusted Markdown or inject a restricted `fetch`.
 
-SVG images are not stored by the initial image cache. The package also does not
-currently provide offline builds, cache pruning, or concurrency limits across
-different URLs.
+SVG images are not stored by the built-in filesystem image cache. The package
+limits concurrent requests (`64` total, `4` per host by default) and falls back
+to stale metadata cache entries on transient refresh errors, but does not
+provide cache pruning.
 
 {isE2EBuild && (
 

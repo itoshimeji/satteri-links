@@ -1,0 +1,114 @@
+import DemoLayout from "../layouts/DemoLayout.astro";
+
+<DemoLayout
+  title="@itoshinji/link-preview — Node.js OGP Resolver"
+  description="Framework-independent, build-time Open Graph metadata and image resolver for Node.js. Powers satteri-link-card and satteri-link-mention."
+>
+
+# 🔎 @itoshinji/link-preview
+
+`@itoshinji/link-preview` resolves Open Graph, Twitter Card, HTML metadata, and
+preview images at build time without depending on Sätteri, Astro, or a Markdown
+AST. [`satteri-link-card`](/link-card/) and
+[`satteri-link-mention`](/link-mention/) use it internally; install it directly
+when building your own integration.
+
+> **Experimental:** The API, returned metadata, cache interfaces, and behavior
+> may change incompatibly between releases.
+
+## 📦 Installation
+
+```sh
+pnpm add @itoshinji/link-preview
+```
+
+Node.js 22 or newer is required.
+
+## 🚀 Metadata resolution
+
+```ts
+import { createMetadataResolver } from "@itoshinji/link-preview";
+
+const resolveMetadata = createMetadataResolver({
+  cache: {
+    directory: ".cache/link-preview",
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    staleOnError: true,
+  },
+});
+
+const metadata = await resolveMetadata(new URL("https://astro.build/"));
+```
+
+- Scans `<head>` with a streaming SAX parser and stops early once a title and
+  head boundary are reached.
+- Decodes non-UTF-8 HTML charsets declared in the HTTP `Content-Type` header
+  (such as `Shift_JIS` and `EUC-JP`).
+- Falls back to expired cached metadata when a refresh request fails
+  (`staleOnError: true` by default) and returns `undefined` instead of throwing
+  when no metadata is available.
+
+## 🖼️ Shared metadata and image resolution
+
+Use `createLinkPreviewResolvers` to share one concurrency queue (`64` total
+active requests and `4` per hostname by default) across metadata HTML,
+thumbnails, and favicons:
+
+```ts
+import {
+  createFileSystemImageCacheStore,
+  createLinkPreviewResolvers,
+} from "@itoshinji/link-preview";
+
+const { resolveMetadata, resolveImageAsset } = createLinkPreviewResolvers({
+  maxConcurrentRequests: 64,
+  maxConcurrentRequestsPerHost: 4,
+  cache: { directory: ".cache/link-preview" },
+  image: {
+    maxBytes: 5 * 1024 * 1024,
+    store: createFileSystemImageCacheStore({
+      directory: "public/link-preview",
+      publicPath: "/link-preview",
+    }),
+  },
+});
+```
+
+Custom `ImageCacheStore` implementations receive `{ kind?: "thumbnail" | "favicon" }`
+and can return responsive `ResolvedImage` attributes (`src`, `srcset`, `sizes`,
+`width`, `height`) without bundling native image decoders inside this library.
+
+## ⚙️ Options reference
+
+### `createMetadataResolver(options?)`
+
+| Option                         | Default            | Description                                                       |
+| ------------------------------ | ------------------ | ----------------------------------------------------------------- |
+| `cache`                        | `undefined`        | `{ directory, maxAge?, staleOnError? }` or `false` to disable.    |
+| `cache.maxAge`                 | 30 days            | Cache TTL in milliseconds, or `false` to never expire.            |
+| `cache.staleOnError`           | `true`             | Serves expired cached metadata when a refresh request fails.      |
+| `fetch`                        | `globalThis.fetch` | Fetch API-compatible function for HTTP requests.                  |
+| `maxHtmlBytes`                 | 1 MiB              | Maximum HTML response bytes scanned for metadata.                 |
+| `timeoutMs`                    | `5000`             | Per-request deadline in milliseconds (excluding queue wait time). |
+| `maxConcurrentRequests`        | `64`               | Maximum simultaneous HTTP requests for this resolver instance.    |
+| `maxConcurrentRequestsPerHost` | `4`                | Maximum simultaneous HTTP requests per initial URL hostname.      |
+
+### `createImageResolver(options)` / `createImageAssetResolver(options)`
+
+| Option                         | Default            | Description                                                        |
+| ------------------------------ | ------------------ | ------------------------------------------------------------------ |
+| `store`                        | required           | `ImageCacheStore` persisting downloaded bytes and returning `src`. |
+| `fetch`                        | `globalThis.fetch` | Fetch API-compatible function for image downloads.                 |
+| `maxBytes`                     | 5 MiB              | Maximum bytes read for a single image response.                    |
+| `timeoutMs`                    | `5000`             | Per-request deadline in milliseconds (excluding queue wait time).  |
+| `maxConcurrentRequests`        | `64`               | Maximum simultaneous HTTP requests for this resolver instance.     |
+| `maxConcurrentRequestsPerHost` | `4`                | Maximum simultaneous HTTP requests per initial URL hostname.       |
+
+## ⚠️ Security and limitations
+
+The default `fetch` does not block private or local network addresses. Pass a
+restricted `fetch` implementation when resolving untrusted URLs. SVG images are
+not stored by the built-in filesystem image cache and fall back to their remote
+URLs.
+
+</DemoLayout>

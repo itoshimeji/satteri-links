@@ -28,8 +28,8 @@ export const failedMetadata = isE2EBuild
   : undefined;
 
 <DemoLayout
-  title="satteri-link-mention — Inline link mentions for Sätteri"
-  description="A Sätteri HAST plugin that turns empty Markdown links into inline mentions. Works with Astro 7’s default Markdown pipeline."
+  title="satteri-link-mention — Astro 7 & Sätteri Mentions"
+  description="A Sätteri HAST plugin that turns empty Markdown links into inline mentions with favicon, site name, and title. Compatible with Astro 7."
 >
 
 # 💬 satteri-link-mention
@@ -39,6 +39,16 @@ inline mention while Markdown is processed.
 
 > **Experimental:** The API, generated HTML, CSS class names, and behavior may
 > change incompatibly between releases.
+
+## 📦 Installation
+
+```sh
+# Astro 7
+pnpm add @astrojs/markdown-satteri satteri satteri-link-mention
+
+# Standalone Sätteri
+pnpm add satteri satteri-link-mention
+```
 
 ## 👩‍🚀 Astro setup
 
@@ -191,6 +201,8 @@ Metadata is cached under `.cache/satteri-link-mention` by default. Favicons
 remain remote by default. Configure both caches in the plugin definition:
 
 ```ts
+import { createFileSystemImageCacheStore, satteriLinkMention } from "satteri-link-mention";
+
 satteriLinkMention({
   metadataCache: {
     directory: ".cache/link-mentions",
@@ -209,6 +221,49 @@ satteriLinkMention({
 Set `metadataCache: false` to disable metadata caching. Set `imageCache: true`
 to use the default filesystem store, or provide a custom `ImageCacheStore` for
 another backend.
+
+## 🖼️ Favicon optimization
+
+Favicons include `loading="lazy"` and `decoding="async"` by default. To resize
+or reformat raster favicons without bundling native image decoders in the plugin,
+pass `transformImage` (for image CDNs), or enable `image.remotePatterns` in
+`astro.config.mjs` (static builds; restrict `hostname` for SSR) and post-process
+Markdown HTML with `createAstroImageTransformer` and `rewriteLinkMentionImages`:
+
+```astro
+---
+import { getImage, inferRemoteSize } from "astro:assets";
+import { createAstroImageTransformer, rewriteLinkMentionImages } from "satteri-link-mention";
+
+const optimizeImage = createAstroImageTransformer({ getImage, inferRemoteSize });
+const html = entry.rendered?.html
+  ? await rewriteLinkMentionImages(entry.rendered.html, optimizeImage)
+  : "";
+---
+
+<Fragment set:html={html} />
+```
+
+One `createAstroImageTransformer` instance can be shared across both
+`rewriteLinkCardImages` and `rewriteLinkMentionImages`. For MDX entries rendered
+via `<Content />`, use `transformImage` or `imageCache`.
+
+## 📋 Options reference
+
+| Option                         | Default                            | Description                                                                 |
+| ------------------------------ | ---------------------------------- | --------------------------------------------------------------------------- |
+| `mention.favicon`              | `true`                             | Shows the resolved favicon when available.                                  |
+| `mention.siteName`             | `true`                             | Shows `og:site_name` or `application-name` when available.                  |
+| `mention.title`                | `true`                             | Shows the resolved page title.                                              |
+| `mention.order`                | `["favicon", "siteName", "title"]` | Order of enabled parts. Duplicate entries throw an error.                   |
+| `openInNewTab`                 | `true`                             | Adds `target="_blank"` and `rel="noopener noreferrer"`.                     |
+| `transformImage`               | `undefined`                        | Maps favicon URLs to optimized `<img>` attributes.                          |
+| `metadataCache`                | `{}`                               | `{ directory?, maxAge?, staleOnError? }` or `false` to disable.             |
+| `metadataCache.staleOnError`   | `true`                             | Serves expired cached metadata when a refresh request fails.                |
+| `imageCache`                   | `false`                            | `true` for `public/satteri-link-mention/`, or `{ store?, maxImageBytes? }`. |
+| `maxConcurrentRequests`        | `64`                               | Maximum active HTTP requests per plugin instance.                           |
+| `maxConcurrentRequestsPerHost` | `4`                                | Maximum active HTTP requests per initial URL hostname.                      |
+| `fetch`                        | `globalThis.fetch`                 | Custom Fetch API implementation for metadata and favicon downloads.         |
 
 ## ⚠️ Limitations
 
