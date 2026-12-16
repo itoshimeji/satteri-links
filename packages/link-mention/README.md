@@ -12,9 +12,10 @@ at build time.
 ## ✨ Features
 
 - Uses an empty Markdown link as an explicit mention placeholder
-- Displays the favicon, site name, and title when available
+- Displays the favicon (`loading="lazy"` and `decoding="async"`), site name, and title when available
 - Allows each part to be hidden or reordered
-- Caches metadata locally by default
+- Caches metadata locally by default with stale-on-error fallback
+- Supports favicon optimization via `transformImage`, `ImageCacheStore`, or `createAstroImageTransformer` + `rewriteLinkMentionImages`
 - Optionally caches favicons as public assets
 - Provides optional preset CSS without injecting styles
 
@@ -111,8 +112,10 @@ satteriLinkMention({
 | `metadataCache`                | `{}`                          | Metadata cache settings, or `false` to disable the cache.             |
 | `metadataCache.directory`      | `.cache/satteri-link-mention` | Directory for cached metadata files.                                  |
 | `metadataCache.maxAge`         | 30 days                       | Maximum age in milliseconds, or `false` to never expire.              |
+| `metadataCache.staleOnError`   | `true`                        | Serves expired cached metadata when a refresh request fails.          |
 | `imageCache`                   | `false`                       | Enables the filesystem image cache or accepts custom store options.   |
 | `imageCache.maxImageBytes`     | 5 MiB                         | Maximum download size for one cached favicon.                         |
+| `transformImage`               | `undefined`                   | Maps favicon URLs to optimized `<img>` attributes.                    |
 | `openInNewTab`                 | `true`                        | Adds `target="_blank"` and `rel="noopener noreferrer"`.               |
 
 ## 🚦 Request concurrency
@@ -186,6 +189,26 @@ satteriLinkMention({
 ```
 
 Custom backends can implement the exported `ImageCacheStore` interface.
+
+## 🖼️ Favicon optimization
+
+Use `transformImage` for build-time URL rewrites (such as Cloudflare Image Transformations), or authorize remote HTTPS images in `astro.config.mjs` (`image: { remotePatterns: [{ protocol: "https" }] }` for static builds; restrict `hostname` in SSR/hybrid deployments) and post-process Markdown HTML with `createAstroImageTransformer` and `rewriteLinkMentionImages`:
+
+```astro
+---
+import { getImage, inferRemoteSize } from "astro:assets";
+import { createAstroImageTransformer, rewriteLinkMentionImages } from "satteri-link-mention";
+
+const optimizeImage = createAstroImageTransformer({ getImage, inferRemoteSize });
+const html = entry.rendered?.html
+  ? await rewriteLinkMentionImages(entry.rendered.html, optimizeImage)
+  : "";
+---
+
+<Fragment set:html={html} />
+```
+
+One `createAstroImageTransformer` instance can be shared across both `rewriteLinkCardImages` and `rewriteLinkMentionImages`. Duplicate favicon URLs share a single callback invocation, `.svg`/`.ico` favicons stay intact, and failed transforms leave the original `<img>` tag unchanged. For MDX entries rendered via `<Content />`, use `transformImage` or `imageCache`.
 
 ## 🔒 Security and limitations
 

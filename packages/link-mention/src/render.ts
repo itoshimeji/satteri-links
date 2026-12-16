@@ -1,5 +1,6 @@
+import { normalizePositiveInteger } from "@itoshinji/link-preview";
 import type { HastNode } from "satteri";
-import type { LinkMetadata, MentionOptions, MentionPart } from "./types.js";
+import type { LinkMetadata, MentionOptions, MentionPart, ResolvedImage } from "./types.js";
 
 type HastElement = Extract<HastNode, { type: "element" }>;
 type HastText = Extract<HastNode, { type: "text" }>;
@@ -16,10 +17,16 @@ function element(
   return { children, properties, tagName, type: "element" };
 }
 
-function createLinkElement(metadata: LinkMetadata, part: MentionPart): HastElement | undefined {
+function createLinkElement(
+  metadata: LinkMetadata,
+  part: MentionPart,
+  faviconAsset?: ResolvedImage,
+): HastElement | undefined {
   switch (part) {
-    case "favicon":
-      return metadata.favicon ? createFavicon(metadata.favicon) : undefined;
+    case "favicon": {
+      const asset = faviconAsset ?? (metadata.favicon ? { src: metadata.favicon } : undefined);
+      return asset ? createFavicon(asset) : undefined;
+    }
     case "siteName":
       return metadata.siteName ? createSiteName(metadata.siteName) : undefined;
     case "title":
@@ -27,14 +34,23 @@ function createLinkElement(metadata: LinkMetadata, part: MentionPart): HastEleme
   }
 }
 
-function createFavicon(src: string): HastElement {
+function createFavicon(asset: ResolvedImage): HastElement {
+  const srcset = asset.srcset?.trim() || undefined;
+  const sizes = srcset ? asset.sizes?.trim() || undefined : undefined;
+  const width = normalizePositiveInteger(asset.width);
+  const height = normalizePositiveInteger(asset.height);
   return element(
     "img",
     {
       alt: "",
       className: ["satteri-link-mention__favicon"],
       decoding: "async",
-      src,
+      loading: "lazy",
+      src: asset.src,
+      ...(srcset ? { srcSet: srcset } : {}),
+      ...(sizes ? { sizes } : {}),
+      ...(width !== undefined ? { width } : {}),
+      ...(height !== undefined ? { height } : {}),
     },
     [],
   );
@@ -60,7 +76,11 @@ function createTitle(title: string): HastElement {
   );
 }
 
-function placeParts(metadata: LinkMetadata, mention: Required<MentionOptions>): HastElement[] {
+function placeParts(
+  metadata: LinkMetadata,
+  mention: Required<MentionOptions>,
+  faviconAsset?: ResolvedImage,
+): HastElement[] {
   const used = new Set<string>();
 
   return mention.order.flatMap((part) => {
@@ -73,7 +93,7 @@ function placeParts(metadata: LinkMetadata, mention: Required<MentionOptions>): 
       return [];
     }
 
-    const element = createLinkElement(metadata, part);
+    const element = createLinkElement(metadata, part, faviconAsset);
     return element ? [element] : [];
   });
 }
@@ -86,8 +106,9 @@ type renderLinkMentionOptions = {
 export function renderLinkMention(
   metadata: LinkMetadata,
   options: renderLinkMentionOptions,
+  faviconAsset?: ResolvedImage,
 ): HastElement {
-  const children = placeParts(metadata, options.mention);
+  const children = placeParts(metadata, options.mention, faviconAsset);
 
   const mention = element(
     "a",

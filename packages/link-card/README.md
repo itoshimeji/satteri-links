@@ -11,9 +11,10 @@ time.
 
 ## ✨ Features
 
-- Resolves Open Graph, Twitter Card, and standard HTML metadata
-- Displays a title, description, hostname, favicon, and thumbnail when available
-- Caches metadata locally by default
+- Resolves Open Graph, Twitter Card, and standard HTML metadata (including declared non-UTF-8 HTTP charsets)
+- Displays a title, description, hostname, favicon, and thumbnail when available (`loading="lazy"` and `decoding="async"` on both)
+- Caches metadata locally by default with stale-on-error fallback
+- Supports responsive image optimization hooks (`transformImage`, `ImageCacheStore`, and Astro-ready `rewriteLinkCardImages`) without bundling native image codecs
 - Optionally caches thumbnails and favicons as public assets
 - Leaves the original link unchanged when metadata cannot be resolved
 - Provides optional preset CSS without injecting styles
@@ -114,6 +115,7 @@ satteriLinkCard({
 | `metadataCache`                | `{}`                       | Metadata cache settings, or `false` to disable the cache.             |
 | `metadataCache.directory`      | `.cache/satteri-link-card` | Directory for cached metadata files.                                  |
 | `metadataCache.maxAge`         | 30 days                    | Maximum age in milliseconds, or `false` to never expire.              |
+| `metadataCache.staleOnError`   | `true`                     | Serves expired cached metadata when a refresh request fails.          |
 | `imageCache`                   | `false`                    | Enables the filesystem image cache or accepts custom store options.   |
 | `imageCache.maxImageBytes`     | 5 MiB                      | Maximum download size for one cached image.                           |
 | `thumbnail`                    | `{ position: "right" }`    | Sets the thumbnail position; use `false` to omit it.                  |
@@ -121,6 +123,7 @@ satteriLinkCard({
 | `shortenUrl`                   | `true`                     | Shows only the hostname instead of the full URL.                      |
 | `ignoreExtensions`             | `[]`                       | Leaves URLs with matching path extensions unchanged.                  |
 | `transformMetadata`            | `undefined`                | Changes resolved metadata before rendering and asset caching.         |
+| `transformImage`               | `undefined`                | Maps thumbnail or favicon URLs to responsive `<img>` attributes.      |
 | `openInNewTab`                 | `true`                     | Adds `target="_blank"` and `rel="noopener noreferrer"`.               |
 
 ## 🚦 Request concurrency
@@ -193,9 +196,54 @@ satteriLinkCard({
 });
 ```
 
-Custom backends can implement the exported `ImageCacheStore` interface. The
-initial cache supports common raster formats and ICO favicons. SVG assets are
-not cached. Image-cache failures fall back to the remote asset URL.
+Custom backends can implement the exported `ImageCacheStore` interface and return optional `srcset`, `sizes`, `width`, and `height` attributes alongside `src`. The initial cache supports common raster formats and ICO favicons. SVG assets are not cached. Image-cache failures fall back to the remote asset URL.
+
+## 🖼️ Image optimization
+
+`satteri-link-card` intentionally avoids bundling native image decoders so your build does not inherit codec attack surfaces. Instead, optimize images through either build-time URL transforms or post-render HTML rewriting.
+
+### Build-time CDN or custom transforms (`transformImage`)
+
+Use `transformImage` when an image CDN (such as Cloudflare Image Transformations or Imgix) or your own pipeline can compute responsive attributes during Markdown processing:
+
+```ts
+satteriLinkCard({
+  transformImage: ({ src, kind }) =>
+    kind === "thumbnail"
+      ? {
+          src: `/cdn-cgi/image/width=280,format=auto/${src}`,
+          srcset: `/cdn-cgi/image/width=280,format=auto/${src} 280w, /cdn-cgi/image/width=560,format=auto/${src} 560w`,
+          sizes: "(min-width: 768px) 256px, 40vw",
+          width: 280,
+          height: 140,
+        }
+      : {
+          src: `/cdn-cgi/image/width=32,format=auto/${src}`,
+          width: 32,
+          height: 32,
+        },
+});
+```
+
+### Astro `astro:assets` (`createAstroImageTransformer` + `rewriteLinkCardImages`)
+
+In Astro Content Collections, `hastPlugins` run during content-layer sync where `getImage()` from `astro:assets` is unavailable. Authorize remote HTTPS images in `astro.config.mjs` (`image: { remotePatterns: [{ protocol: "https" }] }` for static builds; restrict `hostname` in SSR/hybrid deployments), then post-process Markdown HTML with `createAstroImageTransformer` and `rewriteLinkCardImages`. Raster thumbnails and favicons are converted to responsive WebP variants capped at their source dimensions, duplicate URLs are deduplicated across the build, and `.svg` / `.ico` favicons safely keep their original markup:
+
+```astro
+---
+import { getImage, inferRemoteSize } from "astro:assets";
+import { createAstroImageTransformer, rewriteLinkCardImages } from "satteri-link-card";
+
+const optimizeImage = createAstroImageTransformer({ getImage, inferRemoteSize });
+const html = entry.rendered?.html
+  ? await rewriteLinkCardImages(entry.rendered.html, optimizeImage)
+  : "";
+---
+
+<Fragment set:html={html} />
+```
+
+For MDX entries rendered via `<Content />`, use `transformImage` or `imageCache` instead.
 
 ## 🔒 Security and limitations
 

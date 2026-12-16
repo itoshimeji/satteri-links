@@ -2,10 +2,13 @@ import type {
   FileSystemMetadataCacheOptions,
   FetchConcurrencyOptions,
   ImageCacheStore,
+  ImageKind,
+  ImageResolutionContext,
   LinkMetadata,
+  ResolvedImage,
 } from "@itoshinji/link-preview";
 
-export type { LinkMetadata };
+export type { ImageKind, ImageResolutionContext, LinkMetadata, ResolvedImage };
 
 export type MetadataCacheOptions = {
   directory?: string;
@@ -22,6 +25,17 @@ export type MetadataTransformer = (
   url: URL,
 ) => LinkMetadata | Promise<LinkMetadata>;
 
+export type ImageTransformContext = {
+  src: string;
+  kind: ImageKind;
+  metadata: Readonly<LinkMetadata>;
+  url: URL;
+};
+
+export type ImageTransformer = (
+  context: ImageTransformContext,
+) => ResolvedImage | string | undefined | Promise<ResolvedImage | string | undefined>;
+
 export type ImageCacheOptions = {
   store?: ImageCacheStore;
   maxImageBytes?: number;
@@ -36,6 +50,7 @@ export type SatteriLinkCardOptions = FetchConcurrencyOptions & {
   favicon?: false;
   ignoreExtensions?: string[];
   transformMetadata?: MetadataTransformer;
+  transformImage?: ImageTransformer;
   imageCache?: boolean | ImageCacheOptions;
   openInNewTab?: boolean;
 };
@@ -47,6 +62,7 @@ export type ResolvedSatteriLinkCardOptions = {
   favicon: boolean;
   ignoreExtensions: string[];
   transformMetadata?: MetadataTransformer;
+  transformImage?: ImageTransformer;
   imageCache: false | { store: ImageCacheStore; maxImageBytes?: number };
   openInNewTab: boolean;
 };

@@ -227,7 +227,70 @@ describe("satteriLinkCard", () => {
     });
 
     expect(result.html).toContain('class="satteri-link-card__favicon"');
+    expect(result.html).toContain('loading="lazy"');
     expect(result.html).toContain('src="https://example.com/favicon.ico"');
+  });
+
+  test("applies transformImage with responsive attributes and falls back softly on failure", async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation(async () =>
+        htmlResponse(
+          '<title>Example</title><meta property="og:image" content="https://cdn.example.com/card.png"><link rel="icon" href="https://cdn.example.com/favicon.png">',
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const result = await markdownToHtml("https://example.com/article", {
+      hastPlugins: [
+        satteriLinkCard({
+          metadataCache: false,
+          transformImage: async ({ src, kind }) => {
+            if (kind === "favicon") {
+              throw new Error("Unsupported favicon format");
+            }
+            return {
+              src: `/cdn-cgi/image/width=280,format=auto/${src}`,
+              srcset: `/cdn-cgi/image/width=280,format=auto/${src} 280w, /cdn-cgi/image/width=560,format=auto/${src} 560w`,
+              sizes: "(min-width: 768px) 256px, 40vw",
+              width: 280,
+              height: 140,
+            };
+          },
+        }),
+      ],
+    });
+
+    expect(result.html).toContain(
+      'src="/cdn-cgi/image/width=280,format=auto/https://cdn.example.com/card.png"',
+    );
+    expect(result.html).toContain(
+      'srcset="/cdn-cgi/image/width=280,format=auto/https://cdn.example.com/card.png 280w, /cdn-cgi/image/width=560,format=auto/https://cdn.example.com/card.png 560w"',
+    );
+    expect(result.html).toContain('sizes="(min-width: 768px) 256px, 40vw"');
+    expect(result.html).toContain('width="280"');
+    expect(result.html).toContain('height="140"');
+    expect(result.html).toContain('src="https://cdn.example.com/favicon.png"');
+
+    const mdxResult = await mdxToJs("https://example.com/article", {
+      hastPlugins: [
+        satteriLinkCard({
+          metadataCache: false,
+          fetch,
+          transformImage: ({ src, kind }) =>
+            kind === "thumbnail"
+              ? {
+                  src: `/opt/${src}`,
+                  srcset: `/opt/${src} 280w`,
+                  sizes: "256px",
+                  width: 280,
+                  height: 140,
+                }
+              : undefined,
+        }),
+      ],
+    });
+    expect(mdxResult.code).toContain('srcSet: "/opt/https://cdn.example.com/card.png 280w"');
+    expect(mdxResult.code).toContain('sizes: "256px"');
   });
 
   test("allows metadata transformation without changing the card destination", async () => {

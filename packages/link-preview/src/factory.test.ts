@@ -2,7 +2,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { createImageResolver, createMetadataResolver } from "./factory.ts";
+import {
+  createImageAssetResolver,
+  createImageResolver,
+  createMetadataResolver,
+} from "./factory.ts";
 import type { ImageCacheStore } from "./types.ts";
 
 const temporaryDirectories: string[] = [];
@@ -83,5 +87,48 @@ describe("createImageResolver", () => {
     const source = "https://example.com/image.png";
     expect(await resolveImage(source)).toBe(source);
     expect(put).not.toHaveBeenCalled();
+  });
+
+  test("preserves responsive image attributes and passes kind context to stores", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(
+      async () =>
+        new Response(Uint8Array.from([1, 2, 3]), {
+          headers: { "content-type": "image/png" },
+        }),
+    );
+    const store: ImageCacheStore = {
+      get: vi.fn().mockResolvedValue(undefined),
+      put: vi.fn().mockImplementation(async (_url, _image, context) =>
+        context?.kind === "favicon"
+          ? { src: "/cached/favicon.webp", width: 32, height: 32 }
+          : {
+              src: "/cached/card-280.webp",
+              srcset: "/cached/card-280.webp 280w, /cached/card-560.webp 560w",
+              sizes: "(min-width: 768px) 256px, 40vw",
+              width: 280,
+              height: 140,
+            },
+      ),
+    };
+    const resolveAsset = createImageAssetResolver({ fetch, store });
+    const source = "https://example.com/shared.png";
+
+    const [thumbnail, favicon] = await Promise.all([
+      resolveAsset(source, { kind: "thumbnail" }),
+      resolveAsset(source, { kind: "favicon" }),
+    ]);
+
+    expect(thumbnail).toEqual({
+      src: "/cached/card-280.webp",
+      srcset: "/cached/card-280.webp 280w, /cached/card-560.webp 560w",
+      sizes: "(min-width: 768px) 256px, 40vw",
+      width: 280,
+      height: 140,
+    });
+    expect(favicon).toEqual({
+      src: "/cached/favicon.webp",
+      width: 32,
+      height: 32,
+    });
   });
 });
