@@ -37,6 +37,11 @@ export function validatePackedPackage(manifest, files, expectedPackages = public
     assert.deepEqual(manifest[field], expected[field], `${manifest.name} ${field} mismatch`);
   }
   assert.equal(manifest.publishConfig?.access, "public", "Package access must be public");
+  assert.equal(
+    manifest.repository?.url,
+    "git+https://github.com/itoshimeji/satteri-links.git",
+    `${manifest.name} repository.url must match lowercase GitHub provenance owner`,
+  );
   const requiredFiles = [
     "package.json",
     "README.md",
