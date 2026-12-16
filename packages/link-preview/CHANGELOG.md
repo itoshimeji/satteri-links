@@ -1,5 +1,16 @@
 # @itoshinji/link-preview
 
+## 0.3.0
+
+### Minor Changes
+
+- db676e7: Add lazy loading (`loading="lazy"`) to card and mention favicons, responsive `ResolvedImage` attributes (`srcset`, `sizes`, `width`, `height`) with `ImageKind` store context, build-time `transformImage` callbacks, and `parse5`-based HTML rewriting helpers (`rewriteLinkCardImages`, `rewriteLinkMentionImages`, and shared `createAstroImageTransformer`) for Astro `astro:assets` integration without bundling native image codecs.
+- dc6f51f: Add `staleOnError` metadata cache fallback (enabled by default), harden metadata cache entry validation and temporary file cleanup, and decode non-UTF-8 HTML encodings declared in HTTP `Content-Type` headers.
+
+### Patch Changes
+
+- 36afef7: Align package manifest metadata (`author`, `homepage`, `keywords`, `sideEffects`, and `./package.json` export) and update `satteriHeadingIdsPlugin()` setup docs to match `@astrojs/markdown-satteri`.
+
 ## 0.2.0
 
 ### Minor Changes

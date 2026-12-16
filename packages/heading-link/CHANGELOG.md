@@ -1,5 +1,11 @@
 # satteri-heading-link
 
+## 0.3.2
+
+### Patch Changes
+
+- 36afef7: Align package manifest metadata (`author`, `homepage`, `keywords`, `sideEffects`, and `./package.json` export) and update `satteriHeadingIdsPlugin()` setup docs to match `@astrojs/markdown-satteri`.
+
 ## 0.3.1
 
 ### Patch Changes
