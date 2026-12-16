@@ -337,10 +337,8 @@ test("exposes Open Graph, Twitter Card, JSON-LD, and LLM documentation endpoints
     "href",
     "https://satteri-links.hamazaki.me/link-card/",
   );
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-    "content",
-    "https://satteri-links.hamazaki.me/og.png?v=2",
-  );
+  const ogImageContent = await page.locator('meta[property="og:image"]').getAttribute("content");
+  expect(ogImageContent).toMatch(/^https:\/\/satteri-links\.hamazaki\.me\/_astro\/og\.[^/]+\.png$/);
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
     "content",
     "summary_large_image",
@@ -360,7 +358,7 @@ test("exposes Open Graph, Twitter Card, JSON-LD, and LLM documentation endpoints
     ]),
   );
 
-  const ogImage = await request.get("/og.png");
+  const ogImage = await request.get(new URL(ogImageContent!).pathname);
   expect(ogImage.ok()).toBe(true);
   expect(ogImage.headers()["content-type"]).toContain("image/png");
 
