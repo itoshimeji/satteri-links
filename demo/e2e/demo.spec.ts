@@ -339,7 +339,7 @@ test("exposes Open Graph, Twitter Card, JSON-LD, and LLM documentation endpoints
   );
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",
-    "https://satteri-links.hamazaki.me/og.png",
+    "https://satteri-links.hamazaki.me/og.png?v=2",
   );
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
     "content",
