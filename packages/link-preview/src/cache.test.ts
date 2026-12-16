@@ -61,6 +61,12 @@ describe("MetadataCache", () => {
     entry.url = "https://example.com/different";
     await writeFile(join(directory, file), JSON.stringify(entry), "utf8");
     expect(await cache.get(metadata.url)).toBeUndefined();
+
+    await cache.set(metadata.url, metadata);
+    const badMetadataEntry = JSON.parse(await readFile(join(directory, file), "utf8"));
+    badMetadataEntry.metadata.url = "not-a-valid-url";
+    await writeFile(join(directory, file), JSON.stringify(badMetadataEntry), "utf8");
+    expect(await cache.get(metadata.url)).toBeUndefined();
   });
 
   test("returns undefined for entries from an older cache schema", async () => {
@@ -76,7 +82,7 @@ describe("MetadataCache", () => {
     expect(await cache.get(metadata.url)).toBeUndefined();
   });
 
-  test("expires old entries according to maxAge", async () => {
+  test("expires old entries according to maxAge while retaining stale lookup data", async () => {
     const directory = await temporaryDirectory();
     const cache = new MetadataCache({ directory, maxAge: 500 });
     const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
@@ -85,6 +91,10 @@ describe("MetadataCache", () => {
     now.mockReturnValue(1_501);
 
     expect(await cache.get(metadata.url)).toBeUndefined();
+    expect(await cache.lookup(metadata.url)).toEqual({
+      fresh: false,
+      metadata,
+    });
   });
 
   test("keeps entries indefinitely when maxAge is false", async () => {

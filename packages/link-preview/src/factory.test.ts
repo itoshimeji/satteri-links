@@ -1,9 +1,20 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { createImageResolver, createMetadataResolver } from "./factory.ts";
 import type { ImageCacheStore } from "./types.ts";
 
-afterEach(() => {
+const temporaryDirectories: string[] = [];
+
+afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  await Promise.all(
+    temporaryDirectories
+      .splice(0)
+      .map((directory) => rm(directory, { force: true, recursive: true })),
+  );
 });
 
 describe("createMetadataResolver", () => {
@@ -20,6 +31,38 @@ describe("createMetadataResolver", () => {
 
     expect(metadata?.title).toBe("Core defaults");
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("falls back to expired cached metadata on refresh errors unless staleOnError is false", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "link-preview-stale-"));
+    temporaryDirectories.push(directory);
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const url = new URL("https://example.com/article");
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        new Response("<title>Initial title</title>", {
+          headers: { "content-type": "text/html" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }));
+
+    const resolveWithStale = createMetadataResolver({
+      cache: { directory, maxAge: 100 },
+      fetch,
+    });
+    expect((await resolveWithStale(url))?.title).toBe("Initial title");
+
+    now.mockReturnValue(2_000);
+    expect((await resolveWithStale(url))?.title).toBe("Initial title");
+
+    const resolveStrict = createMetadataResolver({
+      cache: { directory, maxAge: 100, staleOnError: false },
+      fetch,
+    });
+    expect(await resolveStrict(url)).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 });
 

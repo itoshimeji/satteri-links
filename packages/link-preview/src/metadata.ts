@@ -224,10 +224,24 @@ async function writeParser(parser: SAXParser, chunk: string): Promise<void> {
   });
 }
 
+function createHtmlDecoder(contentTypeHeader: string | null): TextDecoder {
+  const match = contentTypeHeader?.match(/;\s*charset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^;\s]+))/i);
+  const rawCharset = (match?.[1] ?? match?.[2] ?? match?.[3])?.trim();
+  if (rawCharset) {
+    try {
+      return new TextDecoder(rawCharset);
+    } catch {
+      return new TextDecoder();
+    }
+  }
+  return new TextDecoder();
+}
+
 async function readMetadata(
   response: Response,
   documentUrl: URL,
   maxBytes: number,
+  decoder: TextDecoder,
 ): Promise<ExtractedMetadata> {
   const collector = new MetadataCollector();
   if (!response.body) {
@@ -235,7 +249,6 @@ async function readMetadata(
   }
 
   const reader = response.body.getReader();
-  const decoder = new TextDecoder();
   const parser = new SAXParser();
   parser.on("error", () => undefined);
   const onToken = () => {
@@ -311,13 +324,18 @@ export async function fetchMetadata(
       throw new Error(`Link preview request failed with ${response.status}`);
     }
 
-    const contentType = response.headers.get("content-type")?.toLowerCase();
-    if (!contentType?.includes("text/html") && !contentType?.includes("application/xhtml+xml")) {
+    const rawContentType = response.headers.get("content-type");
+    const mediaType = rawContentType?.split(";", 1)[0]?.trim().toLowerCase();
+    if (mediaType !== "text/html" && mediaType !== "application/xhtml+xml") {
       throw new Error("Link preview response is not HTML");
     }
 
     const responseUrl = response.url ? new URL(response.url) : url;
-    return { url: url.href, ...(await readMetadata(response, responseUrl, options.maxBytes)) };
+    const decoder = createHtmlDecoder(rawContentType);
+    return {
+      url: url.href,
+      ...(await readMetadata(response, responseUrl, options.maxBytes, decoder)),
+    };
   } finally {
     if (response?.body && !response.body.locked) {
       await response.body.cancel().catch(() => undefined);

@@ -24,6 +24,7 @@ function resolveOptions(options: SatteriLinkCardOptions): ResolvedSatteriLinkCar
         : {
             directory: metadataCache.directory ?? DEFAULT_METADATA_CACHE_DIRECTORY,
             maxAge: metadataCache.maxAge,
+            staleOnError: metadataCache.staleOnError,
           },
     shortenUrl: options.shortenUrl ?? true,
     thumbnail: options.thumbnail ?? { position: "right" },

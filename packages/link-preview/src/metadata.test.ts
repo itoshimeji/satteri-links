@@ -144,6 +144,11 @@ describe("fetchMetadata", () => {
         headers: { "content-type": "application/json" },
       }),
     );
+    const spoofedHtml = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response("<title>Spoofed</title>", {
+        headers: { "content-type": 'application/octet-stream; note="text/html"' },
+      }),
+    );
 
     await expect(
       fetchMetadata(new URL("https://example.com/"), options(unsuccessful)),
@@ -151,6 +156,9 @@ describe("fetchMetadata", () => {
     await expect(fetchMetadata(new URL("https://example.com/"), options(nonHtml))).rejects.toThrow(
       "not HTML",
     );
+    await expect(
+      fetchMetadata(new URL("https://example.com/"), options(spoofedHtml)),
+    ).rejects.toThrow("not HTML");
   });
 
   test("uses metadata in a short head even when the declared response is large", async () => {
@@ -230,6 +238,35 @@ describe("fetchMetadata", () => {
     const metadata = await fetchMetadata(new URL("https://example.com/"), options(fetch));
 
     expect(metadata.title).toBe("日本語");
+  });
+
+  test("decodes Shift_JIS HTML declared in Content-Type and falls back to UTF-8 on invalid charset", async () => {
+    const prefix = new TextEncoder().encode("<html><head><title>");
+    const shiftJisTitle = Uint8Array.from([0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea]);
+    const suffix = new TextEncoder().encode("</title></head></html>");
+    const body = new Uint8Array(prefix.length + shiftJisTitle.length + suffix.length);
+    body.set(prefix, 0);
+    body.set(shiftJisTitle, prefix.length);
+    body.set(suffix, prefix.length + shiftJisTitle.length);
+
+    const sjisFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response(body, {
+        headers: { "content-type": 'text/html; charset="Shift_JIS"' },
+      }),
+    );
+    const sjisMetadata = await fetchMetadata(new URL("https://example.jp/"), options(sjisFetch));
+    expect(sjisMetadata.title).toBe("日本語");
+
+    const invalidCharsetFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response("<title>UTF-8 fallback</title>", {
+        headers: { "content-type": "text/html; charset=unknown-encoding-xyz" },
+      }),
+    );
+    const fallbackMetadata = await fetchMetadata(
+      new URL("https://example.com/"),
+      options(invalidCharsetFetch),
+    );
+    expect(fallbackMetadata.title).toBe("UTF-8 fallback");
   });
 
   test("stops scanning at the byte budget and keeps collected metadata", async () => {

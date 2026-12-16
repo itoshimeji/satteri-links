@@ -29,6 +29,7 @@ function metadataResolver(
   const maxHtmlBytes = options.maxHtmlBytes ?? DEFAULT_MAX_HTML_BYTES;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const cache = !options.cache ? undefined : new MetadataCache(options.cache);
+  const staleOnError = options.cache ? (options.cache.staleOnError ?? true) : false;
   const inflight = new Map<string, Promise<LinkMetadata | undefined>>();
 
   return async (url) => {
@@ -39,9 +40,9 @@ function metadataResolver(
     }
 
     const request = (async () => {
-      const cached = await cache?.get(key);
-      if (cached) {
-        return cached;
+      const cached = await cache?.lookup(key);
+      if (cached?.fresh) {
+        return cached.metadata;
       }
 
       try {
@@ -51,7 +52,7 @@ function metadataResolver(
         await cache?.set(key, metadata).catch(() => undefined);
         return metadata;
       } catch {
-        return undefined;
+        return staleOnError ? cached?.metadata : undefined;
       }
     })();
 
