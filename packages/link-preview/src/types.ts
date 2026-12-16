@@ -10,6 +10,8 @@ export type LinkMetadata = {
 export type FileSystemMetadataCacheOptions = {
   directory: string;
   maxAge?: number | false;
+  /** Fall back to expired cached metadata when a refresh request fails. Defaults to true. */
+  staleOnError?: boolean;
 };
 
 export type FetchConcurrencyOptions = {

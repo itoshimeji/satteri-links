@@ -10,6 +10,7 @@ export type { LinkMetadata };
 export type MetadataCacheOptions = {
   directory?: string;
   maxAge?: number | false;
+  staleOnError?: boolean;
 };
 
 export type ImageCacheOptions = {

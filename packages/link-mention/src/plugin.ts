@@ -23,6 +23,7 @@ function resolveOptions(options: SatteriLinkMentionOptions): ResolvedSatteriLink
         : {
             directory: metadataCache.directory ?? DEFAULT_METADATA_CACHE_DIRECTORY,
             maxAge: metadataCache.maxAge,
+            staleOnError: metadataCache.staleOnError,
           },
     imageCache:
       imageCacheOptions === false
