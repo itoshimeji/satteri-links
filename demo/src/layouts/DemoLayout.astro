@@ -27,7 +27,7 @@ const description =
 const robots = propRobots ?? frontmatter?.robots ?? "index, follow";
 const isIndexable = !robots.toLowerCase().includes("noindex");
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
-const ogImageURL = new URL("/og.png", Astro.site);
+const ogImageURL = new URL("/og.png?v=2", Astro.site);
 const ogImageAlt =
   "Satteri Links — Build-time link cards, mentions, and heading permalinks for Sätteri and Astro 7";
 const pathname = Astro.url.pathname;

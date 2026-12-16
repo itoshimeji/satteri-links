@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "build:workspace": "vp run --cache -t build",
-    "build:cloudflare": "pnpm run build:workspace && cf-wrangler build",
+    "build:cloudflare": "vp run --no-cache -t build && cf-wrangler build",
     "preview": "astro preview",
     "deploy": "pnpm run build:cloudflare && cf deploy --prebuilt",
     "deploy:check": "pnpm run build:cloudflare && cf deploy --prebuilt --dry-run",
