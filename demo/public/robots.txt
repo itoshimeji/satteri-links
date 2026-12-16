@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 
 Sitemap: https://satteri-links.hamazaki.me/sitemap-index.xml
+# LLM documentation: https://satteri-links.hamazaki.me/llms.txt
+# Full LLM reference: https://satteri-links.hamazaki.me/llms-full.txt

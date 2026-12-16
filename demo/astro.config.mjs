@@ -10,6 +10,11 @@ export default defineConfig({
   site: "https://satteri-links.hamazaki.me",
   trailingSlash: "always",
   integrations: [mdx(), sitemap()],
+  image: {
+    // Safe for static builds (`output: "static"`). In SSR/hybrid deployments,
+    // restrict `hostname` so `/_image` does not act as an open HTTPS proxy.
+    remotePatterns: [{ protocol: "https" }],
+  },
   markdown: {
     processor: satteri({
       hastPlugins: [satteriHeadingIdsPlugin(), satteriHeadingLink()],

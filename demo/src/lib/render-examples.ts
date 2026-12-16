@@ -1,8 +1,18 @@
 import { satteriHeadingIdsPlugin } from "@astrojs/markdown-satteri";
+import { getImage, inferRemoteSize } from "astro:assets";
 import { markdownToHtml } from "satteri";
 import { satteriHeadingLink, type SatteriHeadingLinkOptions } from "satteri-heading-link";
-import { satteriLinkCard, type SatteriLinkCardOptions } from "satteri-link-card";
-import { satteriLinkMention, type SatteriLinkMentionOptions } from "satteri-link-mention";
+import {
+  createAstroImageTransformer,
+  rewriteLinkCardImages,
+  satteriLinkCard,
+  type SatteriLinkCardOptions,
+} from "satteri-link-card";
+import {
+  rewriteLinkMentionImages,
+  satteriLinkMention,
+  type SatteriLinkMentionOptions,
+} from "satteri-link-mention";
 
 export const isE2EBuild = process.env.SATTERI_E2E === "1";
 
@@ -15,16 +25,26 @@ const fixtureOptions = fixtures
 
 export const e2eFailureUrl = fixtures?.E2E_FAILURE_URL;
 
+const optimizeImage = createAstroImageTransformer({ getImage, inferRemoteSize });
+
 export async function renderCard(source: string, options: SatteriLinkCardOptions = {}) {
-  return markdownToHtml(source, {
+  const result = await markdownToHtml(source, {
     hastPlugins: [satteriLinkCard({ ...options, ...fixtureOptions })],
   });
+  return {
+    ...result,
+    html: await rewriteLinkCardImages(result.html, optimizeImage),
+  };
 }
 
 export async function renderMention(source: string, options: SatteriLinkMentionOptions = {}) {
-  return markdownToHtml(source, {
+  const result = await markdownToHtml(source, {
     hastPlugins: [satteriLinkMention({ ...options, ...fixtureOptions })],
   });
+  return {
+    ...result,
+    html: await rewriteLinkMentionImages(result.html, optimizeImage),
+  };
 }
 
 export async function renderHeadingExample(

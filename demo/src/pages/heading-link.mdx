@@ -23,8 +23,8 @@ export const longHeading = isE2EBuild
   : undefined;
 
 <DemoLayout
-  title="satteri-heading-link — Accessible heading permalinks for Sätteri"
-  description="Accessible, keyboard-operable heading permalinks for Sätteri Markdown and Astro."
+  title="satteri-heading-link — Astro 7 Heading Permalinks"
+  description="Accessible, keyboard-operable heading permalinks for Sätteri Markdown and Astro 7. A zero-JS rehype-autolink-headings alternative using sibling links."
 >
 
 # 🔗 satteri-heading-link
@@ -34,6 +34,16 @@ Markdown headings at build time. It uses a sibling heading-and-link structure.
 
 > **Experimental:** The API, generated HTML, CSS class names, and behavior may
 > change incompatibly between releases.
+
+## 📦 Installation
+
+```sh
+# Astro 7
+pnpm add @astrojs/markdown-satteri astro satteri satteri-heading-link
+
+# Standalone Sätteri
+pnpm add satteri satteri-heading-link
+```
 
 ## 🚀 Setup
 
@@ -74,7 +84,7 @@ import { satteriHeadingLink } from "satteri-heading-link";
 export default defineConfig({
   markdown: {
     processor: satteri({
-      hastPlugins: [() => satteriHeadingIdsPlugin(), satteriHeadingLink()],
+      hastPlugins: [satteriHeadingIdsPlugin(), satteriHeadingLink()],
     }),
   },
 });
@@ -183,6 +193,16 @@ satteriHeadingLink({
 
 Omit the preset to provide your own styling. The HTML still has its heading
 semantics, link role, URL, and accessible name.
+
+## 📋 Options reference
+
+| Option           | Default              | Description                                                                       |
+| ---------------- | -------------------- | --------------------------------------------------------------------------------- |
+| `levels`         | `[1, 2, 3, 4, 5, 6]` | Heading levels (`1`–`6`) to decorate.                                             |
+| `placement`      | `"end"`              | Places the permalink `"end"` (after) or `"start"` (before) the heading.           |
+| `accessibleName` | `"heading"`          | Uses `aria-labelledby`, or `(heading) => string` for a localized `aria-label`.    |
+| `icon`           | built-in SVG         | Accepts a string, HAST element/children, `(heading) => ...` callback, or `false`. |
+| `missingId`      | `"skip"`             | Behavior when a selected heading lacks an `id`: `"skip"`, `"warn"`, or `"error"`. |
 
 ## ⚠️ Limitations
 

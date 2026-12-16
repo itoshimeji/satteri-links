@@ -1,15 +1,16 @@
 import DemoLayout from "../layouts/DemoLayout.astro";
 
 <DemoLayout
-  title="Satteri Links — Build-time link plugins for Sätteri"
-  description="Build-time link plugins for Sätteri Markdown, including link cards and inline mentions. Compatible with Astro 7’s default Markdown pipeline."
+  title="Satteri Links — Build-time Link Plugins for Astro 7 & Sätteri"
+  description="Build-time link cards, inline link mentions, accessible heading permalinks, and Open Graph metadata resolvers for Sätteri Markdown and Astro 7."
 >
 
 # Satteri Links
 
 Satteri Links is a collection of build-time link plugins for
-[Sätteri](https://github.com/bruits/satteri), including link cards and inline
-link mentions. Sätteri is the default Markdown and MDX pipeline in Astro 7.
+[Sätteri](https://github.com/bruits/satteri) — the default Markdown and MDX
+pipeline in **Astro 7**. Every package runs at build time with zero client-side
+JavaScript.
 
 > **Experimental:** The APIs, generated HTML, CSS class names, and behavior may
 > change incompatibly between releases.
@@ -18,7 +19,9 @@ link mentions. Sätteri is the default Markdown and MDX pipeline in Astro 7.
 
 ### 🌌 [satteri-link-card](/link-card/)
 
-Converts a standalone URL into a card containing resolved page metadata.
+Converts a standalone HTTP or HTTPS URL into an Open Graph link preview card
+with optional metadata caching, self-hosted image caching, and Astro / CDN image
+optimization hooks.
 
 ### 🔗 [satteri-heading-link](/heading-link/)
 
@@ -27,8 +30,25 @@ using Astro's own heading IDs.
 
 ### 💬 [satteri-link-mention](/link-mention/)
 
-Converts an empty Markdown link into an inline mention containing resolved
-page metadata.
+Converts an empty Markdown link (`[](https://...)`) into an inline mention
+displaying the resolved favicon, site name, and page title.
+
+### 🔎 [@itoshinji/link-preview](/link-preview/)
+
+Framework-independent Open Graph, Twitter Card, HTML metadata, and image
+resolver with request concurrency limits and `stale-on-error` caching.
+
+## Migrating to Astro 7 & Sätteri
+
+Astro 7 replaces Unified (`remark` / `rehype`) as the default Markdown processor
+with Sätteri. Use the matching Sätteri HAST plugin below:
+
+| Use case                      | Unified (`remark` / `rehype`)                | Satteri Links (Astro 7 / Sätteri)           |
+| ----------------------------- | -------------------------------------------- | ------------------------------------------- |
+| Standalone URL preview card   | `remark-link-card` / `remark-link-card-plus` | [`satteri-link-card`](/link-card/)          |
+| Heading anchor permalinks     | `rehype-autolink-headings`                   | [`satteri-heading-link`](/heading-link/)    |
+| Inline rich link mention      | Custom remark plugin                         | [`satteri-link-mention`](/link-mention/)    |
+| Custom build-time OGP fetcher | `open-graph-scraper` / custom fetch          | [`@itoshinji/link-preview`](/link-preview/) |
 
 ## How it works
 
@@ -44,10 +64,17 @@ The feature packages emit class names but do not inject CSS. This demo imports
 the optional styles shipped with each package:
 
 ```ts
+import "satteri-heading-link/preset.css";
 import "satteri-link-card/preset.css";
 import "satteri-link-mention/preset.css";
 ```
 
 The preset is not required. A site can omit it and provide its own CSS.
+
+## AI & LLM documentation
+
+Coding assistants and LLM tools can read [`/llms.txt`](/llms.txt) for a concise
+index or [`/llms-full.txt`](/llms-full.txt) for the complete single-file API and
+Astro 7 integration reference.
 
 </DemoLayout>

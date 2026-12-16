@@ -63,6 +63,7 @@ test("navigates all demo routes and restores active navigation on back/forward",
     { label: "Link Card", path: "/link-card/", title: "satteri-link-card" },
     { label: "Heading Link", path: "/heading-link/", title: "satteri-heading-link" },
     { label: "Link Mention", path: "/link-mention/", title: "satteri-link-mention" },
+    { label: "Link Preview", path: "/link-preview/", title: "@itoshinji/link-preview" },
   ];
   for (const route of routes) {
     if (route.path !== "/")
@@ -79,11 +80,11 @@ test("navigates all demo routes and restores active navigation on back/forward",
     await expect(page.getByRole("main")).toBeVisible();
   }
   await page.goBack();
-  await expect(page).toHaveURL("http://127.0.0.1:4173/heading-link/");
-  await expect(navigation.locator('[aria-current="page"]')).toHaveText("Heading Link");
-  await page.goForward();
   await expect(page).toHaveURL("http://127.0.0.1:4173/link-mention/");
   await expect(navigation.locator('[aria-current="page"]')).toHaveText("Link Mention");
+  await page.goForward();
+  await expect(page).toHaveURL("http://127.0.0.1:4173/link-preview/");
+  await expect(navigation.locator('[aria-current="page"]')).toHaveText("Link Preview");
 });
 
 test("renders a metadata-rich card from the built package with working local images", async ({
@@ -102,6 +103,7 @@ test("renders a metadata-rich card from the built package with working local ima
   await expect(card).toHaveAccessibleName(/Satteri Links fixture repository/);
   await expect(card).toHaveCSS("display", "grid");
   await expect(card.locator(".satteri-link-card__image")).toHaveCSS("object-fit", "cover");
+  await expect(card.locator(".satteri-link-card__favicon")).toHaveAttribute("loading", "lazy");
   expect(await childClasses(card)).toEqual(["satteri-link-card__body", "satteri-link-card__media"]);
   await expectLoadedLocalImages(card.locator("img"));
 });
@@ -190,6 +192,10 @@ test("renders mention parts in configured order and supports favicon and title-o
     /^GitHub fixture\s*Satteri Links fixture repository$/,
   );
   await expect(defaultMention).toHaveCSS("display", "inline");
+  await expect(defaultMention.locator(".satteri-link-mention__favicon")).toHaveAttribute(
+    "loading",
+    "lazy",
+  );
   expect(await childClasses(defaultMention)).toEqual([
     "satteri-link-mention__favicon",
     "satteri-link-mention__site-name",
@@ -320,4 +326,57 @@ test("keeps long heading anchors on the final text line and exposes them on touc
     await permalink.hover();
     await expect(permalink).toHaveCSS("opacity", "1");
   }
+});
+
+test("exposes Open Graph, Twitter Card, JSON-LD, and LLM documentation endpoints", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/link-card/");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://satteri-links.hamazaki.me/link-card/",
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    "https://satteri-links.hamazaki.me/og.png",
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    "content",
+    "summary_large_image",
+  );
+  const jsonLdRaw = await page.locator('script[type="application/ld+json"]').textContent();
+  expect(jsonLdRaw).toBeTruthy();
+  const jsonLd = JSON.parse(jsonLdRaw!);
+  expect(jsonLd["@graph"]).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        "@type": "SoftwareSourceCode",
+        name: "satteri-link-card",
+      }),
+      expect.objectContaining({
+        "@type": "BreadcrumbList",
+      }),
+    ]),
+  );
+
+  const ogImage = await request.get("/og.png");
+  expect(ogImage.ok()).toBe(true);
+  expect(ogImage.headers()["content-type"]).toContain("image/png");
+
+  const llmsTxt = await request.get("/llms.txt");
+  expect(llmsTxt.ok()).toBe(true);
+  expect(await llmsTxt.text()).toContain("satteri-link-card");
+
+  const llmsFullTxt = await request.get("/llms-full.txt");
+  expect(llmsFullTxt.ok()).toBe(true);
+  expect(await llmsFullTxt.text()).toContain("rewriteLinkCardImages");
+
+  const robotsTxt = await request.get("/robots.txt");
+  expect(robotsTxt.ok()).toBe(true);
+  expect(await robotsTxt.text()).toContain("Sitemap:");
+
+  const sitemapIndex = await request.get("/sitemap-index.xml");
+  expect(sitemapIndex.ok()).toBe(true);
+  expect(await sitemapIndex.text()).toContain("sitemap-0.xml");
 });

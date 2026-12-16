@@ -25,27 +25,148 @@ const title = propTitle ?? frontmatter?.title ?? "Satteri Links";
 const description =
   propDescription ?? frontmatter?.description ?? "Build-time link previews for Sätteri Markdown.";
 const robots = propRobots ?? frontmatter?.robots ?? "index, follow";
+const isIndexable = !robots.toLowerCase().includes("noindex");
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const ogImageURL = new URL("/og.png", Astro.site);
+const ogImageAlt =
+  "Satteri Links — Build-time link cards, mentions, and heading permalinks for Sätteri and Astro 7";
 const pathname = Astro.url.pathname;
-const documentTitle = title.startsWith("Satteri Links") ? title : `${title} · Satteri Links`;
+const documentTitle = title.includes("Satteri Links") ? title : `${title} · Satteri Links`;
 const links = [
   { href: "/", label: "Home" },
   { href: "/link-card/", label: "Link Card" },
   { href: "/heading-link/", label: "Heading Link" },
   { href: "/link-mention/", label: "Link Mention" },
+  { href: "/link-preview/", label: "Link Preview" },
 ];
+
+const packageMetadata: Record<
+  string,
+  { name: string; npmUrl: string; directory: string } | undefined
+> = {
+  "/link-card/": {
+    name: "satteri-link-card",
+    npmUrl: "https://www.npmjs.com/package/satteri-link-card",
+    directory: "packages/link-card",
+  },
+  "/heading-link/": {
+    name: "satteri-heading-link",
+    npmUrl: "https://www.npmjs.com/package/satteri-heading-link",
+    directory: "packages/heading-link",
+  },
+  "/link-mention/": {
+    name: "satteri-link-mention",
+    npmUrl: "https://www.npmjs.com/package/satteri-link-mention",
+    directory: "packages/link-mention",
+  },
+  "/link-preview/": {
+    name: "@itoshinji/link-preview",
+    npmUrl: "https://www.npmjs.com/package/@itoshinji/link-preview",
+    directory: "packages/link-preview",
+  },
+};
+
+const currentPackage = packageMetadata[pathname];
+const jsonLd = currentPackage
+  ? {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareSourceCode",
+          name: currentPackage.name,
+          description,
+          url: canonicalURL.href,
+          codeRepository: `https://github.com/ItoShimeji/satteri-links/tree/main/${currentPackage.directory}`,
+          sameAs: [currentPackage.npmUrl],
+          license: "https://opensource.org/licenses/MIT",
+          programmingLanguage: "TypeScript",
+          runtimePlatform: "Node.js",
+          author: {
+            "@type": "Person",
+            name: "Daichi Hamazaki",
+            url: "https://hamazaki.me",
+          },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: "Satteri Links",
+              item: new URL("/", Astro.site).href,
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: currentPackage.name,
+              item: canonicalURL.href,
+            },
+          ],
+        },
+      ],
+    }
+  : {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          name: "Satteri Links",
+          url: new URL("/", Astro.site).href,
+          description,
+        },
+        {
+          "@type": "SoftwareSourceCode",
+          name: "Satteri Links",
+          description,
+          url: new URL("/", Astro.site).href,
+          codeRepository: "https://github.com/ItoShimeji/satteri-links",
+          license: "https://opensource.org/licenses/MIT",
+          programmingLanguage: "TypeScript",
+          runtimePlatform: "Node.js",
+          author: {
+            "@type": "Person",
+            name: "Daichi Hamazaki",
+            url: "https://hamazaki.me",
+          },
+        },
+      ],
+    };
 ---
 
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="robots" content={robots} />
     <link rel="icon" href="/favicon.png" />
-    <link rel="canonical" href={canonicalURL} />
+    {isIndexable && <link rel="canonical" href={canonicalURL} />}
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" title="LLM Documentation" href="/llms.txt" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Satteri Links" />
+    <meta property="og:title" content={documentTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:image" content={ogImageURL} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={documentTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageURL} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     <title>{documentTitle}</title>
+    {isIndexable && (
+      <script
+        is:inline
+        type="application/ld+json"
+        set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")}
+      />
+    )}
   </head>
   <body>
     <a class="skip-link" href="#main-content">
@@ -72,7 +193,10 @@ const links = [
       <p>
         Built by <a href="https://hamazaki.me">Daichi Hamazaki</a>.
       </p>
-      <a href="https://github.com/ItoShimeji/satteri-links">GitHub repository</a>
+      <div class="site-footer-links">
+        <a href="/llms.txt">llms.txt</a>
+        <a href="https://github.com/ItoShimeji/satteri-links">GitHub repository</a>
+      </div>
     </footer>
   </body>
 </html>
