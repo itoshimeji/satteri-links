@@ -33,6 +33,10 @@ packages integrate with Astro through `@astrojs/markdown-satteri`:
 
 Each package README and the [documentation site](https://satteri-links.hamazaki.me/) include complete Astro configuration and styling instructions.
 
+## 🤝 Issues & Contributing
+
+Bug reports, feature requests, and questions are welcome via [GitHub Issues](https://github.com/itoshimeji/satteri-links/issues). External pull requests are not accepted at this time—see [CONTRIBUTING.md](./CONTRIBUTING.md) for details.
+
 ## 📄 License
 
 [MIT](./LICENSE)
