@@ -3,10 +3,6 @@
 Framework-independent, build-time metadata and image resolution for link
 previews.
 
-> [!WARNING]
-> This package is experimental. Its API, returned metadata, cache interfaces,
-> and behavior may change incompatibly between releases.
-
 The package does not depend on Sätteri or a Markdown AST. Use it directly when
 building another integration. `satteri-link-card` and `satteri-link-mention`
 use it internally.

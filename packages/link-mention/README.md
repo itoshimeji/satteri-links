@@ -3,10 +3,6 @@
 A Sätteri HAST plugin that turns an empty Markdown link into an inline mention
 at build time.
 
-> [!WARNING]
-> This package is experimental. Its API, generated HTML, CSS class names, and
-> behavior may change incompatibly between releases.
-
 [View live examples](https://satteri-links.hamazaki.me/link-mention/).
 
 ## ✨ Features

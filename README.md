@@ -2,10 +2,6 @@
 
 Build-time link plugins for [Sätteri](https://github.com/bruits/satteri) and **Astro 7’s default Markdown / MDX pipeline**, developed and released from one monorepo.
 
-> [!WARNING]
-> This project is experimental. APIs, generated HTML, CSS class names, and
-> behavior may change incompatibly between releases.
-
 - **Live demo & documentation:** https://satteri-links.hamazaki.me/
 - **LLM documentation index:** https://satteri-links.hamazaki.me/llms.txt (full reference: `/llms-full.txt`)
 

@@ -3,10 +3,6 @@
 A Sätteri HAST plugin that adds accessible, keyboard-operable permalinks beside
 headings at build time.
 
-> [!WARNING]
-> This package is experimental. Its API, generated HTML, CSS class names, and
-> behavior may change incompatibly between releases.
-
 [View live examples](https://satteri-links.hamazaki.me/heading-link/).
 
 ## ✨ Features
